@@ -7,14 +7,14 @@ plugins {
 // The signing key lives outside the repo. Without it, release builds are simply left unsigned.
 val signing = Properties().apply { file(System.getProperty("user.home") + "/.android/metroplex-pals/keystore.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 android {
-    namespace = "com.firestarterpro.metroplexpals"
+    namespace = "com.firestarterpro.wildellum"
     compileSdk = 36
     defaultConfig {
-        applicationId = "com.firestarterpro.metroplexpals"
+        applicationId = "com.firestarterpro.wildellum"
         minSdk = 30
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
     }
     if (signing.isNotEmpty()) signingConfigs { create("share") { storeFile = file(signing.getProperty("storeFile")); storePassword = signing.getProperty("password"); keyAlias = "pals"; keyPassword = signing.getProperty("password") } }
     // The test build installs beside the real app, so trying things out never touches a real pet.

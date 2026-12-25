@@ -1,6 +1,6 @@
 # Roadmap
 
-Ideas for Metroplex Pals, most useful first. Nothing here is promised.
+Ideas for Wild Ellum, most useful first. Nothing here is promised.
 
 ## Next
 - **What unlocks what.** Everything is open while the games are being tried. Playing in one place should open things you can see in the others: watch, phone and browser. See [the one-world design](superpowers/specs/2026-12-25-one-world-design.md).

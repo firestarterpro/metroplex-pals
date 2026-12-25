@@ -1,0 +1,78 @@
+package com.firestarterpro.wildellum
+
+/** Everything one device can ask another to do for a pal. Messages and saves use these names, so rename nothing. */
+enum class Do { FEED, CLEAN, SLEEP, WAKE, FOCUS, MANNERS, CURE, PET, WARM, SWAP, HAT, LOOK, RIDE }
+
+/** One request. FOCUS (ON, OFF) and RIDE (the zone's name) say what is wanted, so one that arrives late never does the opposite. HAT, LOOK, FOCUS and RIDE also name the pal they are for (`METRO:BOBCAT`), because another one may be out by then: clothes reach a pal that waits, and the other two are turned down. The rest are for whoever is out. The `id` is made once, so hearing the same request twice still counts once. `at` is epoch minutes. */
+data class Ask(val id: String, val act: Do, val arg: String = "", val at: Long)
+
+/** What came of it. Anything but DONE changed nothing. */
+enum class Answer { DONE, FULL, WONT, TIDY, GOOD, WELL, EGG, NOBODY, STALE, UNKNOWN }
+
+/** Every pal on one device: the one that is out and the ones waiting. Kept and saved as a whole, together with the requests already dealt with. */
+class Barn(var pet: Pet? = null, val parked: MutableMap<Species, Pet> = LinkedHashMap(), var legacy: String = "", val done: MutableMap<String, Pair<Long, Answer>> = LinkedHashMap()) {
+    fun find(k: Species) = if (pet?.species == k) pet else parked[k]
+    /** What happened to the pal that is out while a request was being dealt with, such as growing up. It is saved with the pal until a screen has shown it, because it only happens once. */
+    val news = ArrayList<News>()
+    fun tell(n: List<News>) { for (x in n) { news -= x; news += x } }
+    fun takeNews(): List<News> = news.toList().also { news.clear() }
+    /** The answers as text, to save in the same write as the pals. If they were saved apart, a restart in between could count a request twice. */
+    fun doneText() = done.entries.joinToString(",") { "${it.key}|${it.value.first}|${it.value.second}" }
+    fun readDone(s: String?) { done.clear(); for (e in s.orEmpty().split(",")) { val p = e.split("|"); if (p.size == 3) done[p[0]] = (p[1].toLongOrNull() ?: continue) to (Answer.entries.find { it.name == p[2] } ?: continue) } }
+}
+
+/** Carries out requests. The same rules run on the watch and the phone, and each device only ever changes its own barn. */
+class Care(private val eng: Engine) {
+    companion object {
+        /** A request this old is dropped: a pal should not be fed at midnight because of a tap at noon. */
+        const val STALE = 120L
+        /** Answers are kept well past that, so a request that is still travelling can never count again. */
+        const val KEEP = 360L
+    }
+
+    /** Deals with each request once and remembers the answer. True when anything changed and the barn should be saved. */
+    fun work(b: Barn, asks: List<Ask>, now: Long): Boolean {
+        var any = b.done.entries.removeAll { now - it.value.first > KEEP && asks.none { a -> a.id == it.key } }
+        for (a in asks.sortedBy { it.at }) if (a.id !in b.done) { b.done[a.id] = now to if (now - a.at > STALE) Answer.STALE else apply(b, a, now); any = true }
+        return any
+    }
+
+    fun apply(b: Barn, a: Ask, now: Long): Answer {
+        if (a.act == Do.SWAP) return swap(b, a.arg, now)
+        if (a.act == Do.HAT || a.act == Do.LOOK) return dress(b, a, now)
+        val p = b.pet ?: return Answer.NOBODY; val what = a.arg.substringBefore(':')
+        if ((a.act == Do.FOCUS || a.act == Do.RIDE) && a.arg.substringAfter(':', p.species.name) != p.species.name) return Answer.NOBODY
+        b.tell(eng.tick(p, now))
+        if (a.act == Do.WARM) return if (p.stage == Stage.EGG) { eng.warm(p, now); Answer.DONE } else Answer.GOOD
+        if (p.stage == Stage.EGG) return Answer.EGG
+        return when (a.act) {
+            Do.FEED -> { val f = Food.entries.find { it.name == a.arg } ?: return Answer.UNKNOWN; if (f == p.species.wont) Answer.WONT else if (eng.feed(p, f)) { p.asleep = false; Answer.DONE } else Answer.FULL }
+            Do.CLEAN -> if (eng.clean(p)) Answer.DONE else Answer.TIDY
+            Do.SLEEP -> { p.asleep = true; Answer.DONE }
+            Do.WAKE -> { p.asleep = false; Answer.DONE }
+            Do.FOCUS -> { val on = eng.clockedIn(p, now); if (what != (if (on) "ON" else "OFF")) { if (on) p.clockInUntil = 0 else eng.clockIn(p, now) }; Answer.DONE }
+            Do.MANNERS -> if (eng.callDown(p)) Answer.DONE else Answer.GOOD
+            Do.CURE -> if (eng.cure(p)) Answer.DONE else Answer.WELL
+            Do.PET -> { p.asleep = false; eng.dap(p); Answer.DONE }
+            Do.RIDE -> { if (what == p.zone.name) return Answer.DONE; p.asleep = false; p.clockInUntil = 0; eng.arrive(p); Answer.DONE }
+            else -> Answer.UNKNOWN
+        }
+    }
+
+    /** Goes to the pal it was picked for, even if that one is waiting by now. Time stands still for a pal that waits. */
+    private fun dress(b: Barn, a: Ask, now: Long): Answer {
+        val p = (if (':' in a.arg) Species.entries.find { it.name == a.arg.substringAfter(':') }?.let { b.find(it) } else b.pet) ?: return Answer.NOBODY; val name = a.arg.substringBefore(':')
+        if (p === b.pet) b.tell(eng.tick(p, now))
+        if (a.act == Do.HAT) p.hat = Hat.entries.find { it.name == name } ?: return Answer.UNKNOWN else p.look = Look.entries.find { it.name == name } ?: return Answer.UNKNOWN
+        return Answer.DONE
+    }
+
+    /** `BOBCAT`, or `BOBCAT:TEEN` for how a new one starts. The pal that was out waits, unchanged. */
+    private fun swap(b: Barn, arg: String, now: Long): Answer {
+        val k = Species.entries.find { it.name == arg.substringBefore(':') } ?: return Answer.UNKNOWN; val look = Look.entries.find { it.name == arg.substringAfter(':', "") } ?: Look.OWN
+        if (b.pet?.species == k) return Answer.DONE
+        b.pet?.let { eng.tick(it, now); b.parked[it.species] = it }; b.news.clear() // It was about the pal that left.
+        b.pet = b.parked.remove(k)?.let { eng.fetch(it, now, b.legacy) } ?: eng.ready(k, look, now, b.legacy)
+        return Answer.DONE
+    }
+}

@@ -1,4 +1,4 @@
-# Metroplex Pals: design
+# Wild Ellum: design
 
 Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief.
 

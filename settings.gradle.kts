@@ -1,4 +1,4 @@
 pluginManagement { repositories { google(); mavenCentral(); gradlePluginPortal() } }
 dependencyResolutionManagement { repositories { google(); mavenCentral() } }
-rootProject.name = "MetroplexPals"
+rootProject.name = "WildEllum"
 include(":core", ":app", ":phone")
