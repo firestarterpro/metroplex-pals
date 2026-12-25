@@ -83,6 +83,12 @@ class LinkTest {
         val w = Wrist(); w.hear(Feel(7, 1, 600f, 0f, 4, 1f, since = 50), 7); w.crown(); w.tapped(); w.hear(Feel.read(Feel(7, 2, 12f, 0f, 1, 1f, since = 90).write())!!, 7)
         assertEquals(12f, w.crown()); assertTrue(w.tapped()); w.hear(Feel(7, 3, 20f, 0f, 1, 1f, since = 90), 7); assertEquals(8f, w.crown()); assertFalse(w.tapped())
     }
+    @Test fun `answers that come late are not taken for live ones`() {
+        // Ten messages a second, there and back in `trip` ms. The watch answers with the newest one it has.
+        fun late(trip: Int, every: Int = 100): Int { val l = Lag(); var n = 0; for (i in 1..200) { val now = i * every.toLong(); l.sent(i.toLong(), now); val heard = (now - trip) / every; if (heard >= 1 && l.late(heard, now)) n++ }; return n }
+        assertEquals(0, late(66)); assertEquals(0, late(640)); assertTrue(late(2500) > 150); assertTrue(late(9000) > 100)
+        assertEquals("one every two seconds, before the watch has joined", 0, late(66, 2000)); assertFalse(Lag().late(0, 5000))
+    }
     @Test fun `a phone app restored from a backup never reuses an answered request`() {
         val b = barn(0); val c = Care(eng); val saved = Outbox("a").write(); c.work(b, listOf(Outbox("a", saved).add(Do.CLEAN, "", 0)), 0); val again = Outbox("a", saved).add(Do.FEED, Food.BRISKET.name, 30); c.work(b, listOf(again), 30)
         assertEquals(Answer.DONE, b.done[again.id]!!.second); assertTrue(b.pet!!.grub > 25f)

@@ -92,15 +92,15 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     private fun seen(p: Pet?, who: Yard.Kind): Yard.Pal? { p ?: return null; val awake = up(p, if (who == Yard.Kind.MINE) awakeUntil else guestAwake); val fit = hatOf(p); return Yard.Pal(p, eng.mood(p, now, awake, yard.one(who).joy > 0), if (p.stage == Stage.EGG) Need.NONE else eng.need(p, now), hatPx(fit), fit, who == Yard.Kind.GUEST) }
 
     // ---- games ----
-    private fun begin(what: Outing, f: (Int, Int) -> Wide) { sheet = Sheet.NONE; slips.clear(); reins.clear(); reins.x = 0f; reins.y = 0f; reins.hold = false; making = f; makingAt = ms; outing = what; newGame(); redo = { begin(what, f) }; keepScreenOn = true; host.sideways(true); host.motion(true); host.air.find(); invalidate() }
-    private fun newGame() { gameId = System.currentTimeMillis(); senseSeq = 0; lastHits = 0; miniHits = 0; newFriend = ""; paused = false; feet = 0f; senseAt = 0; movedAt = ms; host.wrist.clear() }
+    private fun begin(what: Outing, f: (Int, Int) -> Wide) { sheet = Sheet.NONE; slips.clear(); reins.clear(); reins.x = 0f; reins.y = 0f; reins.hold = false; making = f; makingAt = ms; outing = what; newGame(); redo = { begin(what, f) }; keepScreenOn = true; host.sideways(true); host.motion(true); host.reach(); invalidate() }
+    private fun newGame() { gameId = System.currentTimeMillis(); senseSeq = 0; lastHits = 0; miniHits = 0; newFriend = ""; paused = false; feet = 0f; senseAt = 0; movedAt = ms; lag = Lag(); joined = false; host.wrist.clear() }
     private val who get() = barn.pet?.takeIf { it.stage != Stage.EGG } ?: guest?.takeIf { it.stage != Stage.EGG }
     private fun explore(p: Place) = begin(Outing.EXPLORE) { w, h -> Explore(p, who?.species ?: Species.ARMADILLO, store.book, w, h, Random.Default) }
     private fun trail() = begin(Outing.TRAIL) { w, h -> Trail(who?.species ?: Species.MUSTANG, store.book.friends.mapNotNull { Wild.of(it) }, w, h, Random.Default) }
     private fun dash() = begin(Outing.DASH) { w, h -> val p = who; val old = p?.seenStage?.takeIf { it != Stage.EGG } ?: Stage.KID; Sprint(p?.species ?: Species.ROADRUNNER, old, p?.seenPath ?: Path.NONE, w, h, Random.Default) }
     private fun play(g: Games) {
         val p = who ?: Pet(Species.ARMADILLO, Stage.KID); game = g; sheet = Sheet.NONE; moves.clear(); moves.held = false; newGame(); outing = Outing.ARCADE; mini = MiniGame.of(p, pick = g).also { it.fit = hatOf(p); it.hat = hatPx(it.fit) }
-        redo = { play(g) }; keepScreenOn = true; host.motion(true); host.air.find(); say(words.gameHint(g), 2600)
+        redo = { play(g) }; keepScreenOn = true; host.motion(true); host.reach(); say(words.gameHint(g), 2600)
     }
     private fun quiet() { host.sense(Sense(gameId, ++senseSeq, Outing.NONE)) }
     private fun finish(done: Boolean = true) {
@@ -116,10 +116,12 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     }
     /** Tells the wrist what to feel: ten times a second, and at once when something happens. */
     /** While paused the watch hears one last message, with no heartbeat, and goes back to its own pal. Until it answers, it is only asked every two seconds. */
-    private var hushed = false
+    private var hushed = false; private var lag = Lag(); private var joined = false
+    /** True for an answer that is too old to steer with. */
+    fun late(f: Feel) = f.game == gameId && lag.late(f.heard, ms)
     private fun sense(hits: Int, buzz: Buzz, beat: Float = 0f, near: Float = 0f, animal: String = "", score: Int = 0) {
         if (paused) { if (hushed) return } else if (ms - senseAt < if (host.wrist.live) 100 else 2000) { if (hits == lastHits || !host.wrist.live) return }
-        hushed = paused; senseAt = ms; lastHits = hits; host.sense(Sense(gameId, ++senseSeq, outing, if (paused) 0f else beat, near, animal, hits, buzz, newFriend, score))
+        hushed = paused; senseAt = ms; lastHits = hits; lag.sent(senseSeq + 1, ms); host.sense(Sense(gameId, ++senseSeq, outing, if (paused) 0f else beat, near, animal, hits, buzz, newFriend, score))
     }
 
     fun back(): Boolean { when { playing -> finish(false); sheet == Sheet.START -> sheet = Sheet.NONE; sheet != Sheet.NONE -> { sheet = Sheet.NONE }; tab != Tab.RANCH && barn.pet != null -> tab = Tab.RANCH; else -> return false }; invalidate(); return true }
@@ -292,6 +294,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
         // Nobody has touched it for a while: the forest waits, and the screen may go dark.
         if (g is Explore && ms - movedAt > 180_000) paused = true
         if (keepScreenOn == paused) keepScreenOn = !paused
+        if (live) joined = true else if (joined && !paused) { joined = false; say(pocket.hush) }
         if (!paused) {
             if (auto) g.bot(r) else { val m = hypot(stickDx, stickDy); if (g is Explore) { r.creep = abs(stickDx) < .62f; r.x = if (abs(stickDx) < .16f) 0f else if (stickDx > 0) 1f else -1f } else { val k = if (m < .16f) 0f else 1f / maxOf(1f, m); r.x = stickDx * k; r.y = stickDy * k } }
             r.calm = if (auto) 1f else if (live) wrist.calm else host.still.calm; r.crown += wrist.crown(); if (wrist.tapped()) { movedAt = ms; if (g is Sprint) r.steps += 3f else r.act = true }; r.steps += feet; feet = 0f

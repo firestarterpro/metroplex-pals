@@ -368,7 +368,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val was = Phone.felt?.takeIf { it.game == s.game }; val calm = still.calm
         val moved = was == null || crown != was.crown || taps != was.taps || abs(tilt - was.tilt) > .12f || abs(calm - was.calm) > .02f
         if (m - feltAt < if (!moved) 350 else if (s.scene == Outing.ARCADE) 50 else 100) return
-        feltAt = m; Phone.feel(host, Feel(s.game, maxOf((was?.seq ?: 0) + 1, System.currentTimeMillis()), crown, tilt, taps, calm, since))
+        feltAt = m; Phone.feel(host, Feel(s.game, maxOf((was?.seq ?: 0) + 1, System.currentTimeMillis()), crown, tilt, taps, calm, since, s.seq))
     }
     /** Degrees the crown turns for one unit of scroll. The watch itself says how many units make a radian. One that does not say is taken to click every 15 degrees, as bezels do. */
     private fun degrees(e: MotionEvent): Float { val r = e.device?.getMotionRange(MotionEvent.AXIS_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER)?.resolution ?: 0f; return (if (r > 0f) 180 / PI.toFloat() / r else 0f).let { if (it in 1f..120f) it else 15f } }

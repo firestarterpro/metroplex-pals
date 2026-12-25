@@ -15,6 +15,7 @@ class Pocket(val lang: Lang) {
     fun stage(n: Int) = when (n) { 0 -> s("Not met yet", "Not met yet", "Sin ver"); 1 -> s("Glimpsed", "Glimpsed", "Visto"); 2 -> s("Studied", "Studied", "Estudiado"); else -> s("Known well", "Known well", "Bien conocido") }
     val moved get() = s("moved to the ranch!", "moved to the ranch!", "¡se mudó al rancho!"); val calm get() = s("Calm", "Calm", "Calma"); val nobody get() = s("Nobody new this time. They'll be back.", "Nobody new this time. They will be back.", "Nadie nuevo esta vez. Volverán.")
     val still get() = s("Creep when it looks away. Freeze when it looks up.", "Creep when it looks away. Freeze when it looks up.", "Avanza cuando no mira. Quieto cuando mira.")
+    val hush get() = s("Watch went quiet. Play on here.", "The watch went quiet. Play on here.", "El reloj calló. Sigue jugando aquí.")
     val drive get() = s("Hold to wind the rope, let go to throw", "Hold to wind the rope, let go to throw", "Mantén para girar la cuerda, suelta para lanzar")
     fun herd(n: Int) = s("$n of 10 made it", "$n of 10 made it", "Llegaron $n de 10"); fun turned(n: Int) = s("$n strays turned back", "$n strays turned back", "$n vueltas al grupo")
     val sent get() = s("Sent to the watch", "Sent to the watch", "Enviado al reloj"); val late get() = s("The watch never heard. Try again.", "The watch did not hear in time. Try again.", "El reloj no escuchó a tiempo.")

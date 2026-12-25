@@ -58,11 +58,11 @@ class Outbox(private val me: String, text: String? = null) {
 /** Which shared game is open on the phone. */
 enum class Outing { NONE, EXPLORE, TRAIL, ARCADE, DASH }
 
-/** From the wrist: totals since `since`, which changes when the watch had to start counting again. `calm` is 0 to 1 and comes from how still the watch is, never from a heart rate. */
-data class Feel(val game: Long, val seq: Long, val crown: Float, val tilt: Float, val taps: Int, val calm: Float, val since: Long = 0) {
-    fun write() = Wire.write("game" to game, "seq" to seq, "crown" to crown, "tilt" to tilt, "taps" to taps, "calm" to calm, "since" to since)
+/** From the wrist: totals since `since`, which changes when the watch had to start counting again. `heard` is the newest Sense it had by then. `calm` is 0 to 1 and comes from how still the watch is, never from a heart rate. */
+data class Feel(val game: Long, val seq: Long, val crown: Float, val tilt: Float, val taps: Int, val calm: Float, val since: Long = 0, val heard: Long = 0) {
+    fun write() = Wire.write("game" to game, "seq" to seq, "crown" to crown, "tilt" to tilt, "taps" to taps, "calm" to calm, "since" to since, "heard" to heard)
     companion object { fun read(s: String?): Feel? { val m = Wire.read(s) ?: return null; fun f(k: String) = m[k]?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
-        return Feel(m["game"]?.toLongOrNull() ?: return null, m["seq"]?.toLongOrNull() ?: return null, f("crown"), f("tilt").coerceIn(-20f, 20f), m["taps"]?.toIntOrNull() ?: 0, f("calm").coerceIn(0f, 1f), m["since"]?.toLongOrNull() ?: 0) } }
+        return Feel(m["game"]?.toLongOrNull() ?: return null, m["seq"]?.toLongOrNull() ?: return null, f("crown"), f("tilt").coerceIn(-20f, 20f), m["taps"]?.toIntOrNull() ?: 0, f("calm").coerceIn(0f, 1f), m["since"]?.toLongOrNull() ?: 0, m["heard"]?.toLongOrNull() ?: 0) } }
 }
 
 /** To the wrist: what to feel. `beat` is beats a minute, `near` 0 to 1. `hits` counts one-off buzzes, and `buzz` is the latest. `friend` has just hopped over. */
@@ -71,6 +71,14 @@ data class Sense(val game: Long, val seq: Long, val scene: Outing, val beat: Flo
     companion object { fun read(s: String?): Sense? { val m = Wire.read(s) ?: return null; fun f(k: String) = m[k]?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
         return Sense(m["game"]?.toLongOrNull() ?: return null, m["seq"]?.toLongOrNull() ?: return null, Outing.entries.find { it.name == m["scene"] } ?: Outing.NONE, f("beat").coerceIn(0f, 240f), f("near").coerceIn(0f, 1f), m["who"].orEmpty(),
             m["hits"]?.toIntOrNull() ?: 0, Buzz.entries.find { it.name == m["buzz"] } ?: Buzz.TICK, m["friend"].orEmpty(), m["score"]?.toIntOrNull() ?: 0) } }
+}
+
+/** Tells when the watch's answers are old news. With Bluetooth off, messages queue up and arrive many seconds late, while Android may still call the watch near. */
+class Lag {
+    private val at = LongArray(64); private var last = 0L
+    fun sent(seq: Long, now: Long) { last = seq; at[(seq % 64).toInt()] = now }
+    /** True when something sent well over a second ago had not been heard yet. `heard` is the newest message the watch says it had. */
+    fun late(heard: Long, now: Long) = heard < last && (last - heard >= 64 || now - at[((heard.coerceAtLeast(0) + 1) % 64).toInt()] > 1500)
 }
 
 /** Turns the wrist's totals back into what happened since last time. Late and repeated messages change nothing; a lost one is made up by the next. */

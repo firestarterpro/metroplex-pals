@@ -80,14 +80,15 @@ class PhoneActivity : Activity(), SensorEventListener {
     override fun onResume() { super.onResume(); caughtUp = false; air.listen(::hear); air.read(Paths.REPORT, { caughtUp = true }) { hear(Paths.REPORT, it) }; reach(); view.resume(); motion(view.playing) }
     override fun onPause() { super.onPause(); main.removeCallbacks(again); view.pause(); test?.stop(); air.deaf(); sensors.unregisterListener(this); store.save() }
     private val again = Runnable { reach() }
-    private fun reach() { main.removeCallbacks(again); air.find { if (it) publish(); view.invalidate() }; main.postDelayed(again, 20_000) }
+    /** Looks for the watch now, and again every so often: more often during a game, which stops talking to a watch that has gone. */
+    fun reach() { main.removeCallbacks(again); air.find { if (it && !view.playing) publish(); view.invalidate() }; main.postDelayed(again, if (view.playing) 5_000 else 20_000) }
     /** Leaves every unanswered request, and who lives on the ranch, for the watch. Safe to do as often as you like. */
     fun publish() { store.saveOutbox(); if (!store.frozen) air.publish(Paths.ASKS, store.outbox.write(store.book.friends)) }
     private fun hear(path: String, text: String) {
         when (path) {
             Paths.REPORT -> { val r = Report.read(text) ?: run { if (Wire.newer(text)) view.say("Update Pals on this phone"); return }; val got = store.outbox.hear(r) ?: return
                 report = r; store.report = text; view.guest(r); for ((a, what) in got) view.answered(a, what); if (got.isNotEmpty()) publish() }
-            Paths.FEEL -> Feel.read(text)?.let { wrist.hear(it, view.gameId) }
+            Paths.FEEL -> Feel.read(text)?.let { if (!view.late(it)) wrist.hear(it, view.gameId) }
             Paths.PONG -> test?.pong(text)
         }
     }
