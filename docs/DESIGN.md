@@ -64,6 +64,7 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **What still follows the heart:** the heart picture and the pal's bounce. The wheels turn at their own speed.
 - **Steps in a workout** come from the watch's step detector, which reports each step as it happens. They are asked for together with heart rate, and never saved.
 - **On a phone** the app is the same one, square in the middle of the screen with round edges. Touch stands in for the crown, and spotting workouts is hidden because only a watch can do it. This is not the companion app: nothing is shared between the phone and the watch yet.
+- **Drawing speed:** fast scenes (games, the train, the dash) draw 30 times a second. A calm workout rests between frames, because it can stay on for an hour. Only one frame is ever booked at a time.
 
 ## Version 0.6.0: one world
 **Why:** the owner wants the watch, a phone app and their jungle game in the browser to share a world, with everything open so each game can be tried in full.
