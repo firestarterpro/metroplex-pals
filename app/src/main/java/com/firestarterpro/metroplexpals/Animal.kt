@@ -34,6 +34,20 @@ object Synth {
     }
 }
 
+/** Crisp retro SFX built from Synth notes. Used directly or as a fallback when no custom res/raw audio is dropped in. */
+object Sfx {
+    val tick = listOf(Note(880, 660, 22, 0, Wave.SOFT))
+    val eat = listOf(Note(420, 180, 55, 20, Wave.NOISE), Note(260, 140, 40, 55, Wave.SOFT), Note(460, 190, 55, 20, Wave.NOISE), Note(320, 560, 65, 0, Wave.SOFT))
+    val clean = listOf(Note(1800, 3200, 55, 15, Wave.NOISE), Note(1047, 1047, 50, 12, Wave.SOFT), Note(1319, 1319, 50, 12, Wave.SOFT), Note(1568, 1568, 55, 12, Wave.SOFT), Note(2093, 2093, 130, 0, Wave.SOFT, .02f))
+    val clack = listOf(Note(240, 150, 38, 35, Wave.NOISE), Note(190, 110, 48, 0, Wave.NOISE))
+    val jump = listOf(Note(240, 620, 110, 0, Wave.SQUARE), Note(620, 740, 45, 0, Wave.SOFT))
+    val win = listOf(Note(988, 988, 60, 10, Wave.SQUARE), Note(1319, 1319, 140, 0, Wave.SQUARE))
+    val lose = listOf(Note(360, 170, 130, 0, Wave.SQUARE, .03f))
+    val levelUp = listOf(Note(523, 523, 85, 20, Wave.SQUARE), Note(659, 659, 85, 20, Wave.SQUARE), Note(784, 784, 85, 20, Wave.SQUARE), Note(1047, 1047, 130, 25, Wave.SQUARE), Note(784, 784, 80, 20, Wave.SQUARE), Note(1047, 1047, 300, 0, Wave.SQUARE, .022f))
+    val newBest = listOf(Note(523, 523, 45, 10, Wave.SQUARE), Note(659, 659, 45, 10, Wave.SQUARE), Note(784, 784, 45, 10, Wave.SQUARE), Note(1047, 1080, 180, 0, Wave.SQUARE, .025f))
+    fun warm(step: Int) = listOf(Note(440 + step * 55, 520 + step * 65, 55, 0, Wave.SOFT))
+}
+
 /**
  * Everything that makes one animal itself: names, voice, touch, mini-game and how it is drawn.
  * To add one: add it to the end of [Species], copy a file in `animals/`, and list it in [Animals]. The tests say if something is missing.

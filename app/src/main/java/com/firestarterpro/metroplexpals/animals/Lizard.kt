@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** The Texas horned lizard, or horny toad. Puffs up and, like the real one, squirts from its eyes when startled. Loves a hot day. */
-object Lizard : Animal(Species.LIZARD, Say("Horned Lizard", "Horned Lizard", "Lagarto Cornudo"), Say("Loves the heat", "Loves the heat", "Ama el calor"),
+object Lizard : Animal(Species.LIZARD, Say("Horned Lizard", "Spiky Lizard", "Lagarto Cornudo"), Say("Loves the heat", "Loves the heat", "Ama el calor"),
     Say("Prairie Toad", "Prairie Lizard", "Lagarto de Pradera"), Say("Park Toad", "Park Lizard", "Lagarto de Parque"), Say("Metroplex Toad", "Metroplex Horned Lizard", "Lagarto Metroplex")) {
     override val game = Games.FREEZE
     override val buzz = Buzz.SOFT

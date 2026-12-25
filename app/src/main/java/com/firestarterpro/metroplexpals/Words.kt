@@ -47,8 +47,8 @@ class Words(val lang: Lang) {
         Stage.ADULT -> grown(p)
     }
     fun path(p: Path) = when (p) {
-        Path.RANCH_HAND -> s("Ranch Hand", "Ranch Hand", "Vaquero"); Path.STREETWISE -> s("Streetwise", "Streetwise", "Urbano")
-        Path.HYBRID -> s("Metroplex Hybrid", "Metroplex Hybrid", "Híbrido"); Path.NONE -> s("Grown", "Adult", "Adulto")
+        Path.RANCH_HAND -> s("Ranch Hand", "Country", "Vaquero"); Path.STREETWISE -> s("Streetwise", "City", "Urbano")
+        Path.HYBRID -> s("Metroplex Hybrid", "Dual-Life", "Híbrido"); Path.NONE -> s("Grown", "Adult", "Adulto")
     }
     fun food(f: Food) = when (f) {
         Food.BREAKFAST_TACO -> s("Breakfast Taco", "Breakfast Taco", "Taco de Desayuno"); Food.KOLACHE -> "Kolache"
@@ -95,6 +95,10 @@ class Words(val lang: Lang) {
         Games.FREEZE -> s("Crown to creep. Hawk? Freeze!", "Crown to creep. Hawk? Freeze!", "Gira. ¿Halcón? ¡Quieto!")
     }
     fun score(n: Int) = s("$n caught!", "Score $n", "$n puntos")
+    fun newBest(n: Int) = s("New best! $n", "New best! $n", "¡Récord! $n")
+    fun best(n: Int) = s("Best $n", "Best $n", "Récord $n")
+    fun ready() = s("Ready...", "Ready...", "Listo...")
+    fun go() = s("GO!", "GO!", "¡YA!")
     fun arrived(z: Zone) = s("Made it to the ${if (z == Zone.RANCH) "ranch" else "metro"}", "Welcome to ${zone(z)}", "Llegaste: ${zone(z)}")
     fun minutes(n: Int) = "$n min"
     fun day(n: Long) = s("Day $n", "Day $n", "Día $n")

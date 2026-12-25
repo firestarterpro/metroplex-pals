@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Blue Lacy, the state dog of Texas. Howls when tapped, points when it spots something, and minds its manners. */
-object Lacy : Animal(Species.LACY, Say("Blue Lacy", "Blue Lacy", "Blue Lacy"), Say("Raised with manners", "Good manners", "Bien portado"),
+object Lacy : Animal(Species.LACY, Say("Blue Lacy", "Ranch Hound", "Blue Lacy"), Say("Raised with manners", "Good manners", "Bien portado"),
     Say("Ranch Lacy", "Ranch Lacy", "Lacy del Rancho"), Say("City Lacy", "City Lacy", "Lacy de Ciudad"), Say("Metroplex Lacy", "Metroplex Lacy", "Lacy Metroplex")) {
     override val game = Games.POUNCE
     override val buzz = Buzz.THUD

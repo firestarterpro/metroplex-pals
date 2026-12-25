@@ -48,7 +48,12 @@ class Store(ctx: Context) {
     fun unpark(k: Species) { if (!frozen) sp.edit().remove("park_$k").apply() }
     var sound: Boolean get() = sp.getBoolean("sound", true); set(v) = sp.edit().putBoolean("sound", v).apply()
     var legacy: String get() = sp.getString("legacy", "") ?: ""; set(v) = sp.edit().putString("legacy", v).apply()
-    var lang: Lang get() = Lang.entries[sp.getInt("lang", 0).coerceIn(0, 2)]; set(v) = sp.edit().putInt("lang", v.ordinal).apply()
+    var lang: Lang get() = Lang.entries[sp.getInt("lang", Lang.EN.ordinal).coerceIn(0, 2)]; set(v) = sp.edit().putInt("lang", v.ordinal).apply()
+    fun best(g: Games): Int = sp.getInt("best_${g.name}", 0)
+    fun recordBest(g: Games, score: Int): Boolean {
+        if (frozen || score <= best(g)) return false
+        sp.edit().putInt("best_${g.name}", score).apply(); return true
+    }
     var buzz: Boolean get() = sp.getBoolean("buzz", true); set(v) = sp.edit().putBoolean("buzz", v).apply()
     var hollers: Boolean get() = sp.getBoolean("hollers", false); set(v) = sp.edit().putBoolean("hollers", v).apply()
     var steps: Boolean get() = sp.getBoolean("steps", false); set(v) = sp.edit().putBoolean("steps", v).apply()
@@ -135,6 +140,22 @@ class MainActivity : Activity(), SensorEventListener {
                     .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(d.size * 2).build()
                 try { t.write(d, 0, d.size); t.play(); Thread.sleep(d.size * 1000L / Synth.RATE + 40) } finally { t.release() }
             } catch (e: Exception) { android.util.Log.w("Pals", "No sound: ${e.message}") }
+        }
+    }
+
+    /** Drop-in audio slot: plays res/raw/<name>.ogg if present, otherwise falls back to Synth notes. */
+    fun sfx(name: String, fallback: List<Note>) {
+        if (!store.sound || getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
+        val id = resources.getIdentifier(name, "raw", packageName)
+        if (id == 0) { sing(fallback); return }
+        voice.execute {
+            try {
+                android.media.MediaPlayer.create(this, id)?.apply {
+                    setOnCompletionListener { it.release() }
+                    setOnErrorListener { mp, _, _ -> mp.release(); true }
+                    start()
+                }
+            } catch (e: Exception) { android.util.Log.w("Pals", "Raw sfx $name failed: ${e.message}") }
         }
     }
 

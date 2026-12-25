@@ -110,6 +110,7 @@ object Scenes {
         val b = if ((roll / 7).toInt() % 2 == 0) 0 else 1
         o.rect(10, 44 + b, 94, 46, rgb(0xF2F4F8)); o.rect(8, 48 + b, 98, 40, rgb(0xF2F4F8)); o.rect(8, 80 + b, 98, 4, rgb(0xFFC72C)); o.rect(8, 84 + b, 98, 4, rgb(0x1C5FB8)); o.rect(12, 42 + b, 90, 2, rgb(0x9AA2B0))
         o.rect(24, 50 + b, 66, 28, rgb(0x2B3148)); o.rect(26, 52 + b, 62, 26, if (d > .4f) rgb(0xF7DFA6) else rgb(0xCFE6F2))
+        for (i in 0..1) { val gx = 32 + i * 28; o.line(gx + 0f, 54f + b, gx + 10f, 75f + b, mix(WHITE, rgb(0xCFE6F2), .45f), 2f) }
         o.rect(12, 52 + b, 8, 14, rgb(0x2B3148)); o.rect(94, 52 + b, 8, 14, rgb(0x2B3148)); o.p(106, 76 + b, rgb(0xFFF1A8)); o.p(106, 77 + b, rgb(0xFFF1A8))
         for (x in listOf(22f, 34f, 80f, 92f)) { o.ell(x, 91f, 4f, 4f, rgb(0x2A2D38)); val a = roll * .3f; o.line(x - cos(a) * 3, 91 - sin(a) * 3, x + cos(a) * 3, 91 + sin(a) * 3, rgb(0xB0B4C0)) }
     }
@@ -146,7 +147,9 @@ object Scenes {
             }
         }
         val k = if (zone == Zone.RANCH) commute else 1 - commute; val a = (250 - k * 140) * PI.toFloat() / 180
-        val x = 56.5f + sin(a) * 53.6f; val y = 56.5f - cos(a) * 53.6f; o.ell(x, y, 3f, 3f, rgb(0x0B0D18)); o.ell(x, y, 2.2f, 2.2f, WHITE)
+        val x = 56.5f + sin(a) * 53.6f; val y = 56.5f - cos(a) * 53.6f
+        val ready = commute >= .99f && (t * 4).toInt() % 2 == 0
+        o.ell(x, y, if (ready) 3.8f else 3f, if (ready) 3.8f else 3f, if (ready) RAIL else rgb(0x0B0D18)); o.ell(x, y, 2.2f, 2.2f, WHITE)
     }
 
     fun zzz(o: Px, x: Int, y: Int, t: Float) { for (i in 0..2) { val k = (t * .6f + i / 3f) % 1f; val zx = (x + k * 12).toInt(); val zy = (y - k * 18).toInt(); val n = 2 + (k * 3).toInt(); for (j in 0..n) { o.p(zx + j, zy, WHITE); o.p(zx + j, zy + n, WHITE); o.p(zx + n - j, zy + j, WHITE) } } }

@@ -5,8 +5,10 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 ![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
 
 - **Ten pals**, each with its own voice, trick, favorite food, talent and mini-game. Swap between them any time; the ones you leave wait for you and never go hungry.
-- **They grow up differently.** Time at the ranch makes a Ranch Hand, time in the city makes them Streetwise, and a bit of both makes a Metroplex Hybrid.
-- **Texas talk, plain English or Spanish.**
+- **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
+- **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
+- **24-hour & seasonal rotation:** day/night backdrops plus 12 offline holiday and seasonal promo windows, crisp pixel-art icons, and custom celebration & holiday audio stingers.
+- **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
 - **No ads, no account, no internet permission.** Your pals are saved on the watch.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
 

@@ -6,7 +6,7 @@ import kotlin.math.cos
 import kotlin.math.sin
 
 /** Sleeps hanging upside down. Loops the loop when tapped, and perks up when the sun goes down. */
-object Bat : Animal(Species.BAT, Say("Bridge Bat", "Bridge Bat", "Murciélago"), Say("Perks up at dusk", "Livelier at dusk", "Se anima al anochecer"),
+object Bat : Animal(Species.BAT, Say("Bridge Bat", "Night Bat", "Murciélago"), Say("Perks up at dusk", "Livelier at dusk", "Se anima al anochecer"),
     Say("Cave Bat", "Cave Bat", "Murciélago de Cueva"), Say("Bridge Bat", "Bridge Bat", "Murciélago del Puente"), Say("Skyline Bat", "Skyline Bat", "Murciélago Skyline")) {
     override val game = Games.ECHO
     override val buzz = Buzz.WING

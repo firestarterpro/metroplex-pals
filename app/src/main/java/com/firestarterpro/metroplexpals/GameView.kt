@@ -22,13 +22,16 @@ import kotlin.random.Random
 @SuppressLint("ViewConstructor")
 class GameView(private val host: MainActivity, private val store: Store) : View(host) {
     enum class Mode { PICK, HOME, MENU, GAME, RIDE, STATS }
-    private class Item(val icon: Px, val label: String, val stay: Boolean = false, val run: () -> Unit)
+    private class Item(val icon: Px, val label: String, val stay: Boolean = false, val res: String = "", val run: () -> Unit)
 
     private val n = Scenes.N
     private val o = Px(n, n)
     private val bmp = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888)
     private val critters = Critters()
     private val smooth = Paint().apply { isFilterBitmap = false }
+    private val crisp = Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+    private val iconCache = HashMap<String, Bitmap?>()
+    private val bgCache = HashMap<String, IntArray?>()
     private val text = Paint(Paint.ANTI_ALIAS_FLAG).apply { typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD); textAlign = Paint.Align.CENTER }
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val eng = store.engine
@@ -79,33 +82,37 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     private fun openMenu(start: Int = 0) {
         val p = pet ?: return; val z = p.zone; root = true; at = start
         items = listOf(
-            Item(Icons.feed, words.feed(z), true) { openFood() },
-            Item(Icons.play, words.play(z)) { startGame() },
-            Item(Icons.train, words.ride(z.other)) { startRide() },
-            Item(Icons.clean, words.clean(z)) { clean() },
-            if (p.asleep) Item(Icons.wake, words.wake()) { p.asleep = false; awake(); host.buzz(Buzz.TICK) } else Item(Icons.sleep, words.sleep(z)) { p.asleep = true; awakeUntil = 0; host.buzz(Buzz.SOFT) },
-            Item(Icons.focus, words.focus(z)) { clockIn() },
-            Item(Icons.manners, words.discipline(z)) { awake(); if (eng.callDown(p)) { say(words.thanks()); trickAt = ms } else say(words.noNeed()); host.buzz(Buzz.THUD) },
-            Item(Icons.health, words.health(z)) { awake(); if (eng.cure(p)) { partyUntil = ms + 1500; say(words.thanks()) } else say(words.healthy()); host.buzz(Buzz.HEART) },
-            Item(Icons.paw, words.swap(), true) { at = p.species.ordinal; go(Mode.PICK) },
-            Item(Icons.stats, words.stats(), true) { go(Mode.STATS) },
-            Item(Icons.gear, words.settings(), true) { openSettings() })
+            Item(Icons.feed, words.feed(z), true, "icon_taco") { openFood() },
+            Item(Icons.play, words.play(z), res = "icon_beach_ball") { startGame() },
+            Item(Icons.train, words.ride(z.other), res = "icon_commuter_train") { startRide() },
+            Item(Icons.clean, words.clean(z), res = "icon_sparkling_broom") { clean() },
+            if (p.asleep) Item(Icons.wake, words.wake(), res = "icon_wakeup_sun") { p.asleep = false; awake(); host.buzz(Buzz.TICK) } else Item(Icons.sleep, words.sleep(z), res = "icon_sleep_moon") { p.asleep = true; awakeUntil = 0; host.buzz(Buzz.SOFT) },
+            Item(Icons.focus, words.focus(z), res = "icon_laptop") { clockIn() },
+            Item(Icons.manners, words.discipline(z), res = "icon_megaphone") { awake(); if (eng.callDown(p)) { say(words.thanks()); trickAt = ms } else say(words.noNeed()); host.buzz(Buzz.THUD) },
+            Item(Icons.health, words.health(z), res = "icon_health_heart") { awake(); if (eng.cure(p)) { partyUntil = ms + 1500; say(words.thanks()) } else say(words.healthy()); host.buzz(Buzz.HEART) },
+            Item(Icons.paw, words.swap(), true, "icon_paw_print") { at = p.species.ordinal; go(Mode.PICK) },
+            Item(Icons.stats, words.stats(), true, "icon_bar_chart") { go(Mode.STATS) },
+            Item(Icons.gear, words.settings(), true, "icon_settings_gear") { openSettings() })
         go(Mode.MENU)
+    }
+    private fun foodRes(f: Food) = when (f) {
+        Food.BREAKFAST_TACO -> "icon_food_pancakes"; Food.KOLACHE -> "icon_berry_pie"; Food.BRISKET -> "icon_food_bbq_brisket"; Food.SWEET_TEA -> "icon_food_sweet_tea"
+        Food.TRUCK_TACO -> "icon_taco"; Food.RAMEN -> "icon_ramen"; Food.CORNER_SNACK -> "icon_food_boba"; Food.COFFEE -> "icon_iced_coffee"
     }
     private fun openFood() {
         val p = pet ?: return; root = false; at = 0; slide = 0f
-        items = Food.entries.filter { it.zone == p.zone }.map { f -> Item(Icons.food[f]!!, words.food(f)) { eat(f) } }
+        items = Food.entries.filter { it.zone == p.zone }.map { f -> Item(Icons.food[f]!!, words.food(f), res = foodRes(f)) { eat(f) } }
     }
     private fun openSettings(start: Int = 0) {
         val p = pet ?: return; root = false; at = start; slide = 0f; sure = false
         items = listOf(
-            Item(Icons.lang, words.lang.label, true) { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang); openSettings(0) },
-            Item(Icons.bell, words.hollers(store.hollers), true) { host.toggleHollers(); openSettings(1) },
-            Item(Icons.boot, words.stepsBonus(store.steps), true) { host.toggleSteps(); openSettings(2) },
-            Item(Icons.buzz, words.buzz(store.buzz), true) { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(3) },
-            Item(Icons.note, words.sound(store.sound), true) { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(4) },
-            if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true) { confirm { store.legacy = eng.retire(p); newEgg() } }
-            else Item(Icons.egg, words.startOver(), true) { confirm { newEgg() } })
+            Item(Icons.lang, words.lang.label, true, "icon_language_globe") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang); openSettings(0) },
+            Item(Icons.bell, words.hollers(store.hollers), true, "icon_notification_bell") { host.toggleHollers(); openSettings(1) },
+            Item(Icons.boot, words.stepsBonus(store.steps), true, "icon_step_bonus_shoe") { host.toggleSteps(); openSettings(2) },
+            Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(3) },
+            Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(4) },
+            if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true, "icon_retire_barn") { confirm { store.legacy = eng.retire(p); newEgg() } }
+            else Item(Icons.egg, words.startOver(), true, "icon_spotted_egg") { confirm { newEgg() } })
     }
     /** Giving up a pet takes two taps. */
     private fun confirm(f: () -> Unit) { if (sure) { sure = false; f() } else { sure = true; host.buzz(Buzz.THUD) } }
@@ -123,19 +130,20 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     private fun eat(f: Food) {
         val p = pet ?: return; awake(); p.asleep = false
         if (f == p.species.wont) { say(words.wont()); host.sing(Animals.of(p.species).voice); host.buzz(Buzz.THUD) }
-        else if (eng.feed(p, f)) { eating = Icons.food[f]; chewUntil = ms + 2400; host.buzz(Buzz.CHOMP); if (p.species.loves(f)) { say(words.loved()); partyUntil = ms + 1200 } } else { say(words.full()); host.buzz(Buzz.SOFT) }
+        else if (eng.feed(p, f)) { eating = Icons.food[f]; chewUntil = ms + 2400; host.buzz(Buzz.CHOMP); host.sfx("sfx_eat", Sfx.eat); if (p.species.loves(f)) { say(words.loved()); partyUntil = ms + 1200 } } else { say(words.full()); host.buzz(Buzz.SOFT) }
     }
-    private fun clean() { val p = pet ?: return; awake(); if (p.mess > 0) { sweepAt = ms; host.buzz(Buzz.SWEEP) } else say(words.tidy()) }
+    private fun clean() { val p = pet ?: return; awake(); if (p.mess > 0) { sweepAt = ms; host.buzz(Buzz.SWEEP); host.sfx("sfx_clean", Sfx.clean) } else say(words.tidy()) }
     private fun clockIn() {
         val p = pet ?: return; awake()
         if (eng.clockedIn(p, now)) p.clockInUntil = 0 else { eng.clockIn(p, now); say("${words.focus(p.zone)} · ${words.minutes(Engine.CLOCK_IN)}") }
         host.buzz(Buzz.HEART); store.save(p)
     }
-    private fun startGame() { val p = pet ?: return; p.asleep = false; awake(); moves.clear(); game = MiniGame.of(p); go(Mode.GAME); say(words.gameHint(Animals.of(p.species).game), 2400) }
+    private fun startGame() { val p = pet ?: return; p.asleep = false; awake(); moves.clear(); moves.held = false; game = MiniGame.of(p); go(Mode.GAME); say(words.gameHint(Animals.of(p.species).game), 2200) }
     private fun startRide() { driven = 0f; roll = 0f; clack = 0; pet?.let { it.asleep = false; it.clockInUntil = 0 }; awake(); go(Mode.RIDE); say(words.rideHint(), 2600) }
     private fun tapEgg() {
         val p = pet ?: return; trickAt = ms; host.buzz(Buzz.TICK)
         if (eng.warm(p, now)) { say(words.hatched(), 3500); partyUntil = ms + 3000; awake(); host.buzz(Buzz.PARTY); host.sing(Animals.of(p.species).voice); store.save(p) }
+        else host.sfx("sfx_warm", Sfx.warm(p.warmth))
     }
 
     // ---- input ----
@@ -145,18 +153,18 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.taps += e.x / width * n to e.y / height * n } }
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n } }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) + abs(e.y - downY) > width * .06f) removeCallbacks(hold)
                 if (mode == Mode.GAME) moves.drag = e.x / width * n
                 lookX = sign(e.x / width * n - px).toInt() * 1; lookY = if (e.y > height * .7f) 1 else -1; lookUntil = ms + 1500
             }
-            MotionEvent.ACTION_CANCEL -> removeCallbacks(hold)
+            MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); moves.held = false }
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(hold); if (held) return true
+                removeCallbacks(hold); moves.held = false; if (held) return true
                 val dx = e.x - downX; val dy = e.y - downY; val far = width * .14f
                 when {
-                    abs(dx) < far && abs(dy) < far -> tap()
+                    abs(dx) < far && abs(dy) < far -> tap(e.x / width * n, e.y / height * n)
                     downX < width * .16f && dx > far && abs(dx) > abs(dy) -> if (!back()) host.leave()
                     abs(dx) > abs(dy) -> swipe(if (dx < 0) 1 else -1)
                     dy < 0 -> if (mode == Mode.HOME && pet?.stage != Stage.EGG) openMenu()
@@ -167,14 +175,30 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         return true
     }
     private fun swipe(d: Int) { when (mode) { Mode.MENU, Mode.PICK -> if (d != 0) move(d); Mode.HOME -> if ((pet?.mess ?: 0) > 0) clean() else tapPet(); else -> {} } }
-    private fun tap() {
+    private fun tap(tx: Float = 57f, ty: Float = 57f) {
         when (mode) {
-            Mode.HOME -> if (pet?.stage == Stage.EGG) tapEgg() else tapPet()
+            Mode.HOME -> if (pet?.stage == Stage.EGG) tapEgg() else if (!tapBubble(tx, ty)) tapPet()
             Mode.MENU -> { val i = items.getOrNull(at) ?: return; if (!i.stay) go(Mode.HOME); i.run(); pet?.let { store.save(it) } }
             Mode.PICK -> choose(Species.entries[at.mod(Species.entries.size)])
             Mode.STATS -> go(Mode.HOME)
             else -> {}
         }
+    }
+    /** Tapping the floating ! need bubble jumps straight to the matching care action. */
+    private fun tapBubble(tx: Float, ty: Float): Boolean {
+        val p = pet ?: return false; if (sleeping(p) || eng.clockedIn(p, now)) return false
+        val need = eng.need(p, now); if (need == Need.NONE) return false
+        val bx = px + if (px < 60) 26 else -26; if (abs(tx - bx) > 14 || abs(ty - 50f) > 14) return false
+        when (need) {
+            Need.GRUB -> { openMenu(); openFood() }
+            Need.MESS -> clean()
+            Need.SICK -> { if (eng.cure(p)) { partyUntil = ms + 1500; say(words.thanks()); host.buzz(Buzz.HEART); store.save(p) } }
+            Need.MANNERS, Need.OVERSTIM -> { if (eng.callDown(p)) { say(words.thanks()); trickAt = ms; host.buzz(Buzz.THUD); store.save(p) } }
+            Need.HYPE -> startGame()
+            Need.REST -> { p.asleep = true; awakeUntil = 0; host.buzz(Buzz.SOFT); store.save(p) }
+            else -> return false
+        }
+        return true
     }
     /** Brings out another pal, or an egg if there is none of that kind yet. The one that was out waits, unchanged, until it is picked again. */
     private fun choose(k: Species) {
@@ -188,7 +212,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (ms - trickAt > 900) { trickAt = ms; eng.dap(p); actAt = ms + 6000; host.buzz(Animals.of(p.species).buzz); host.sing(Animals.of(p.species).voice) }
         if (need != Need.NONE) say(words.need(need, p.zone))
     }
-    private fun move(d: Int) { val size = if (mode == Mode.PICK) Species.entries.size else items.size; at = (at + d).mod(size); slide = d.toFloat(); sure = false; host.buzz(Buzz.TICK) }
+    private fun move(d: Int) { val size = if (mode == Mode.PICK) Species.entries.size else items.size; at = (at + d).mod(size); slide = d.toFloat(); sure = false; host.buzz(Buzz.TICK); host.sfx("sfx_tick", Sfx.tick) }
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.action != MotionEvent.ACTION_SCROLL || !e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) return super.onGenericMotionEvent(e)
@@ -214,16 +238,68 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (p == null || mode == Mode.PICK) pick(t) else when (mode) { Mode.GAME -> game(p, t, dt); Mode.RIDE -> ride(p, t, dt); else -> home(p, t, dt) }
         bmp.setPixels(o.a, 0, n, 0, 0, n, n)
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
+        if (mode == Mode.MENU) drawMenuIcons(c)
         words(c, p, t)
         if (running) postInvalidateDelayed(if (mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f) 33 else 70)
     }
 
+    private fun resBmp(name: String): Bitmap? {
+        if (name.isEmpty()) return null
+        return iconCache.getOrPut(name) {
+            val id = resources.getIdentifier(name, "drawable", host.packageName)
+            if (id == 0) null else android.graphics.BitmapFactory.decodeResource(resources, id)
+        }
+    }
+    private fun bgPixels(name: String): IntArray? = bgCache.getOrPut(name) {
+        val b = resBmp(name) ?: return@getOrPut null
+        val s = Bitmap.createScaledBitmap(b, n, n, true)
+        IntArray(n * n).also { s.getPixels(it, 0, n, 0, 0, n, n); if (s !== b) s.recycle() }
+    }
+    /** Walmart Promo Aisle 12-window seasonal backdrop rotation (offline, date-based). */
+    private fun promoBackdrop(): String {
+        val cal = Calendar.getInstance(); val md = (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH)
+        return when {
+            md >= 1226 || md <= 105 -> "backdrop_nye_midnight"
+            md in 106..131 -> "backdrop_gameday_stadium"
+            md in 201..214 -> "backdrop_valentines_patio"
+            md in 215..420 -> "backdrop_spring_blossom"
+            md in 421..506 -> "backdrop_cinco_plaza"
+            md in 507..621 -> "backdrop_spring_blossom"
+            md in 622..725 -> "backdrop_summer_fireworks"
+            md in 911..1127 -> "backdrop_halloween_lane"
+            md in 1128..1225 -> "backdrop_winter_wonderland"
+            else -> ""
+        }
+    }
+    private fun drawMenuIcons(c: Canvas) {
+        if (items.isEmpty()) return
+        val sx = slide * 30f / n * width
+        for (d in intArrayOf(-1, 1)) {
+            val b = resBmp(items[(at + d).mod(items.size)].res) ?: continue
+            val cx = (57f + d * 33f) / n * width + sx; val cy = 54f / n * height; val r = 7.5f / n * width
+            c.drawBitmap(b, null, RectF(cx - r, cy - r, cx + r, cy + r), crisp)
+        }
+        val b = resBmp(items[at.mod(items.size)].res) ?: return
+        val cx = 57f / n * width + sx; val cy = 54f / n * height; val r = 17f / n * width
+        c.drawBitmap(b, null, RectF(cx - r, cy - r, cx + r, cy + r), crisp)
+    }
+
+    private fun holidaySfx(): String {
+        val cal = Calendar.getInstance(); val m = cal.get(Calendar.MONTH) + 1; val d = cal.get(Calendar.DAY_OF_MONTH)
+        return when {
+            m == 12 && d >= 31 || m == 1 && d <= 5 -> "sfx_holiday_newyear"
+            m == 7 && d in 1..7 -> "sfx_holiday_july4"
+            m == 10 && d >= 15 -> "sfx_holiday_halloween"
+            m == 12 && d <= 30 -> "sfx_holiday_december"
+            else -> "sfx_level_up"
+        }
+    }
     private fun hear(news: List<News>) {
         val p = pet ?: return
         when (news.lastOrNull { it != News.EVENT } ?: news.lastOrNull()) {
-            News.GREW -> { say(words.grew(), 4000); partyUntil = ms + 3000; host.buzz(Buzz.PARTY) }
-            News.EVOLVED -> { say(words.grown(p) + "!", 5000); partyUntil = ms + 4000; host.buzz(Buzz.PARTY) }
-            News.CLOCKED_OUT -> { say(words.clockedOut(), 4000); partyUntil = ms + 2500; host.buzz(Buzz.PARTY) }
+            News.GREW -> { say(words.grew(), 4000); partyUntil = ms + 3000; host.buzz(Buzz.PARTY); host.sfx("sfx_level_up", Sfx.levelUp) }
+            News.EVOLVED -> { say(words.grown(p) + "!", 5000); partyUntil = ms + 4000; host.buzz(Buzz.PARTY); host.sfx(holidaySfx(), Sfx.levelUp) }
+            News.CLOCKED_OUT -> { say(words.clockedOut(), 4000); partyUntil = ms + 2500; host.buzz(Buzz.PARTY); host.sfx(holidaySfx(), Sfx.levelUp) }
             News.EVENT -> if (p.event != Event.NONE) say(words.event(p.event), 4000)
             else -> {}
         }
@@ -232,6 +308,13 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     private fun scene(p: Pet, t: Float) {
         val w = eng.weather(p, now)
+        val bgName = if (mode == Mode.HOME && p.event == Event.NONE) {
+            val dark = Scenes.dark(hour) > .5f
+            if (p.zone == Zone.RANCH) (if (dark) "bg_ranch_night" else "bg_ranch_day")
+            else promoBackdrop().ifEmpty { if (dark) "bg_metro_night" else "bg_metro_day" }
+        } else ""
+        val pxBg = if (bgName.isNotEmpty()) bgPixels(bgName) else null
+        if (pxBg != null) { System.arraycopy(pxBg, 0, o.a, 0, o.a.size); return }
         if (p.zone == Zone.RANCH) Scenes.ranch(o, t, hour, w, p.event == Event.CREEK) else Scenes.metro(o, t, hour, w, p.event == Event.FOOD_TRUCK, p.event == Event.FAIR)
     }
 
@@ -267,8 +350,9 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     private fun carousel(icon: (Int) -> Px) {
         val x = (slide * 30).toInt()
-        for (d in intArrayOf(-1, 1)) { val s = icon(at + d); o.blit(s, 57 + d * 33 - 6 + x, 48) }
-        o.blit(icon(at), 57 - 18 + x, 36, scale = 3)
+        for (d in intArrayOf(-1, 1)) { val it = items[(at + d).mod(items.size)]; o.ell(57f + d * 33 + x, 54f, 10f, 10f, rgb(0x161A2B)); if (resBmp(it.res) == null) o.blit(icon(at + d), 57 + d * 33 - 6 + x, 48) }
+        o.ell(57f + x, 54f, 23f, 23f, rgb(0x3D4663)); o.ell(57f + x, 54f, 21.5f, 21.5f, rgb(0x161A2B))
+        if (resBmp(items[at.mod(items.size)].res) == null) o.blit(icon(at), 57 - 18 + x, 36, scale = 3)
     }
     private fun confetti(t: Float) { val cs = intArrayOf(0xFF4F8B, 0xFFD54A, 0x5BC8FF, 0x5FB85A, 0x7A5CFF); for (i in 0 until 46) { val y = ((i * 37 % 114) + t * (30 + i % 5 * 9)) % 114; val x = (i * 53 % 114) + sin(t * 3 + i) * 4; o.rect(x.toInt(), y.toInt(), 2, 1 + i % 2, rgb(cs[i % 5])) } }
 
@@ -289,7 +373,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         Scenes.transit(o, t, hour, eng.weather(p, now), trip, roll)
         val q = Pose(t, Mood.OK, if (p.species == Species.LONGHORN) Stage.KID else Stage.BABY, lookX = 1); critters.put(o, p.species, q, 57f, 78 + if ((roll / 7).toInt() % 2 == 0) 0 else 1)
         Scenes.weather(o, t, eng.weather(p, now), 70); Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, k, p.zone, t)
-        if ((k * 14).toInt() != clack) { clack = (k * 14).toInt(); host.buzz(Buzz.CLACK) }
+        if ((k * 14).toInt() != clack) { clack = (k * 14).toInt(); host.buzz(Buzz.CLACK); host.sfx("sfx_clack", Sfx.clack) }
         if (k >= 1f) { eng.arrive(p); store.save(p); go(Mode.HOME); crownRest = ms + 2200; px = 56f; partyUntil = ms + 1800; say(words.arrived(p.zone), 3200); host.buzz(Buzz.PARTY) }
     }
 
@@ -299,7 +383,19 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         g.buzzes.lastOrNull()?.let { host.buzz(it) }; g.sounds.lastOrNull()?.let { host.sing(it) }; g.buzzes.clear(); g.sounds.clear()
         scene(p, t); g.draw(o, critters, t)
         Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, (1 - g.time / g.length).coerceIn(0f, 1f), p.zone, 0f)
-        if (g.over) { eng.play(p, g.score); store.save(p); game = null; px = 56f; go(Mode.HOME); crownRest = m + 1500; partyUntil = m + 1800; awake(); say(words.score(g.score), 3200); host.buzz(Buzz.PARTY); host.sing(Animals.of(p.species).voice) }
+        if (g.over) {
+            eng.play(p, g.score); store.save(p); val best = store.recordBest(Animals.of(p.species).game, g.score)
+            game = null; px = 56f; go(Mode.HOME); crownRest = m + 1500; partyUntil = m + (if (best) 2600 else 1800); awake()
+            say(if (best) words.newBest(g.score) else words.score(g.score), 3200); host.buzz(Buzz.PARTY)
+            if (best) host.sfx("sfx_new_best", Sfx.newBest) else host.sing(Animals.of(p.species).voice)
+        }
+    }
+
+    private fun bar(c: Canvas, label: String, v: Float, y: Float, color: Int) {
+        val left = width * .24f; val right = width * .76f; val cy = height * y; val bh = height * .026f; val r = bh * .5f
+        text.textSize = height * .042f; text.color = Color.WHITE; c.drawText("$label ${(v * 100).toInt()}", width / 2f, cy - bh * .7f, text)
+        pill.color = 0x55FFFFFF; c.drawRoundRect(left, cy, right, cy + bh, r, r, pill)
+        pill.color = color; c.drawRoundRect(left, cy, left + (right - left) * v.coerceIn(0f, 1f), cy + bh, r, r, pill)
     }
 
     // ---- sharp text ----
@@ -320,14 +416,28 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
                 val dots = items.size; for (d in 0 until dots) { pill.color = if (d == at) Color.WHITE else 0x55FFFFFF; c.drawCircle(width / 2f + (d - (dots - 1) / 2f) * width * .032f, height * .84f, width * .009f, pill) }
             }
             mode == Mode.STATS -> {
-                line(c, words.species(p.species), .23f, .07f, Scenes.RAIL, .6f); line(c, words.stage(p), .32f, .062f)
-                line(c, "${words.day((now - p.bornAt) / 1440 + 1)} · ${words.raised(p.misses)}", .42f, .054f, 0xFFB8C0D8.toInt(), .8f)
-                line(c, "${words.grubBar()} ${p.grub.toInt()}", .53f, .06f, Scenes.GRUB); line(c, "${words.hypeBar()} ${p.hype.toInt()}", .61f, .06f, Scenes.HYPE); line(c, "${words.restBar()} ${p.rest.toInt()}", .69f, .06f, Scenes.REST)
-                val r = p.ranchMin * 100 / (p.ranchMin + p.metroMin).coerceAtLeast(1); line(c, "${words.zone(Zone.RANCH)} $r · ${words.zone(Zone.METRO)} ${100 - r}", .78f, .05f, wide = .62f)
-                if (p.legacyCount > 0) line(c, "★".repeat(p.legacyCount.coerceAtMost(6)), .85f, .055f, Scenes.RAIL, .4f)
+                line(c, words.species(p.species), .21f, .068f, Scenes.RAIL, .6f); line(c, words.stage(p), .29f, .056f)
+                line(c, "${words.day((now - p.bornAt) / 1440 + 1)} · ${words.raised(p.misses)}", .37f, .048f, 0xFFB8C0D8.toInt(), .8f)
+                bar(c, words.grubBar(), p.grub / 100f, .46f, Scenes.GRUB)
+                bar(c, words.hypeBar(), p.hype / 100f, .54f, Scenes.HYPE)
+                bar(c, words.restBar(), p.rest / 100f, .62f, Scenes.REST)
+                val r = p.ranchMin * 100 / (p.ranchMin + p.metroMin).coerceAtLeast(1)
+                val trend = if (p.stage == Stage.ADULT) words.path(p.path) else words.path(eng.pathFor(p.ranchMin, p.metroMin))
+                line(c, "${words.zone(Zone.RANCH)} $r% · $trend", .72f, .046f, wide = .72f)
+                val hi = store.best(Animals.of(p.species).game); if (hi > 0) line(c, words.best(hi), .80f, .048f, Scenes.RAIL, .5f)
+                if (p.legacyCount > 0) line(c, "★".repeat(p.legacyCount.coerceAtMost(6)), .87f, .05f, Scenes.RAIL, .4f)
             }
             ms < saidUntil -> line(c, said, .24f, .064f, box = true, wide = .7f)
-            mode == Mode.GAME -> line(c, "${game?.score ?: 0}", .2f, .11f, Scenes.RAIL)
+            mode == Mode.GAME -> {
+                val g = game
+                line(c, "${g?.score ?: 0}", .2f, .11f, Scenes.RAIL)
+                if (g != null && g.warmup > 0f) line(c, if (g.warmup > .22f) words.ready() else words.go(), .52f, .095f, if (g.warmup > .22f) Color.WHITE else Scenes.RAIL, box = true)
+                g?.pops?.forEach { pop ->
+                    text.textSize = height * .065f; val px2 = pop.x / n * width; val py2 = pop.y / n * height
+                    text.color = 0xFF0B0D18.toInt(); c.drawText(pop.text, px2 + 2f, py2 + 2f, text)
+                    text.color = if (pop.good) 0xFF7CFF6B.toInt() else 0xFFFF5A5A.toInt(); c.drawText(pop.text, px2, py2, text)
+                }
+            }
             mode == Mode.HOME && p.stage == Stage.EGG -> line(c, words.rubEgg(), .24f, .064f, box = true)
             mode == Mode.HOME -> {
                 if (eng.clockedIn(p, now)) line(c, "${words.focus(p.zone)} ${words.minutes((p.clockInUntil - now).toInt())}", .24f, .064f, box = true)
