@@ -1,0 +1,65 @@
+package com.firestarterpro.metroplexpals
+
+import kotlin.math.PI
+import kotlin.math.sin
+import kotlin.random.Random
+
+/** Touch patterns. MainActivity turns them into vibration. */
+enum class Buzz { TICK, SOFT, CHOMP, THUD, HEART, ROLL, WING, SWEEP, CLACK, PARTY, GALLOP, PURR }
+
+/** The same words three ways: Texas, plain English, Spanish. */
+class Say(val tx: String, val en: String, val es: String)
+
+enum class Wave { SQUARE, SOFT, NOISE }
+/** One chirp, bark or moo: slides between two pitches, then rests. `wobble` shakes the pitch. */
+class Note(val from: Int, val to: Int, val ms: Int, val rest: Int = 40, val wave: Wave = Wave.SQUARE, val wobble: Float = 0f)
+
+/** Turns notes into sound, so the app needs no audio files. */
+object Synth {
+    const val RATE = 22_050
+    fun render(notes: List<Note>): ShortArray {
+        val out = ShortArray(notes.sumOf { (it.ms + it.rest) * RATE / 1000 }); var k = 0; val r = Random(7); var hold = 0f
+        for (n in notes) {
+            val len = n.ms * RATE / 1000; var ph = 0f
+            for (i in 0 until len) {
+                val u = i / len.toFloat(); val hz = (n.from + (n.to - n.from) * u) * (1 + n.wobble * sin(i * 2 * PI.toFloat() * 13 / RATE))
+                ph = (ph + hz / RATE) % 1f; if (i % (RATE / hz.toInt().coerceAtLeast(60)).coerceAtLeast(1) == 0) hold = r.nextFloat() * 2 - 1
+                val v = when (n.wave) { Wave.SQUARE -> if (ph < .5f) .6f else -.6f; Wave.SOFT -> if (ph < .5f) ph * 4 - 1 else 3 - ph * 4; Wave.NOISE -> hold * .8f }
+                val env = (i / (RATE * .006f)).coerceAtMost(1f) * ((1 - u) / .3f).coerceAtMost(1f)
+                out[k++] = (v * env * 15_000).toInt().toShort()
+            }
+            k += n.rest * RATE / 1000
+        }
+        return out
+    }
+}
+
+/**
+ * Everything that makes one animal itself: names, voice, touch, mini-game and how it is drawn.
+ * To add one: add it to the end of [Species], copy a file in `animals/`, and list it in [Animals]. The tests say if something is missing.
+ */
+abstract class Animal(val species: Species, val name: Say, val knack: Say, val ranch: Say, val metro: Say, val hybrid: Say) {
+    abstract val game: Games
+    abstract val buzz: Buzz
+    abstract val voice: List<Note>
+    abstract val egg: Int
+    abstract val mark: Int
+    /** 0 spots, 1 stripes, 2 speckles. */
+    open val pattern = 0
+    /** True for animals drawn from the side, which turn round when they walk left. */
+    open val sideways = true
+    /** How far it wanders, in pixels, once grown. */
+    open val roam = 11f
+    /** Where food is held, sideways and up from its feet. */
+    open val bite = 24 to 17
+    /** Draws one frame. `lively` is false while it sleeps. */
+    abstract fun Brush.draw(q: Pose, lively: Boolean)
+
+    fun grown(p: Path) = when (p) { Path.STREETWISE -> metro; Path.HYBRID -> hybrid; else -> ranch }
+}
+
+object Animals {
+    val all = listOf(Armadillo, Longhorn, Bat, Roadrunner, Slider, Mustang, Lizard, Lacy, Bunting, Bobcat)
+    private val by = all.associateBy { it.species }
+    fun of(k: Species) = by.getValue(k)
+}

@@ -1,0 +1,68 @@
+# Metroplex Pals
+
+A free pixel pet for Wear OS watches. Ten Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
+
+![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
+
+- **Ten pals**, each with its own voice, trick, favorite food, talent and mini-game. Swap between them any time; the ones you leave wait for you and never go hungry.
+- **They grow up differently.** Time at the ranch makes a Ranch Hand, time in the city makes them Streetwise, and a bit of both makes a Metroplex Hybrid.
+- **Texas talk, plain English or Spanish.**
+- **No ads, no account, no internet permission.** Your pals are saved on the watch.
+- **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
+
+## The pals
+
+| Pal | Talent | Mini-game | Tap it and it... |
+| --- | --- | --- | --- |
+| Armadillo | Digs up its own snacks | Catch tacos, dodge tumbleweeds | rolls into a ball |
+| Longhorn | Heat and storms don't bother it | Catch tacos, dodge scooters | swings horns as wide as the watch |
+| Bridge Bat | Perks up at dusk | Find moths in the dark by echo | loops the loop |
+| Roadrunner | Gets through the commute fastest | Run and jump | spins its legs into a wheel |
+| Red-Eared Slider | Stays rested in daylight | Balance on a log | tucks into its shell |
+| Maverick Mustang | Never tires of playing | Run and jump | rears up |
+| Horned Lizard | Loves the heat | Creep to the ants, freeze for the hawk | puffs up and squirts from its eyes, like the real one |
+| Blue Lacy | Good manners, ignores pings | Tap what peeks out, but not the skunk | howls |
+| Painted Bunting | Sings itself happy | Repeat the tune | sings |
+| Bobcat | Feeds itself at night | Tap what peeks out, but not the skunk | pounces |
+
+![The ten mini-games on the watch](docs/img/games.png)
+
+## Controls
+
+| Do this | To |
+| --- | --- |
+| Turn the crown or swipe up | Open the menu |
+| Tap | Pet it, or choose in a menu |
+| Hold | Clock In: a 25-minute focus session that moves the commute halfway |
+| Swipe across | Clean up |
+| Tilt, crown, drag or tap | Play the mini-games |
+
+## Install
+
+Needs a Wear OS 3 watch or newer. It isn't on the Play Store yet, so it has to be installed from a computer:
+
+1. Download the APK from [Releases](../../releases/latest).
+2. On the watch, turn on Developer options (tap Settings > System > About > Versions > Build number seven times), then turn on **ADB debugging** and **Wireless debugging**.
+3. Put the watch and the computer on the same Wi-Fi. With [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), run `adb pair` and then `adb connect` using the addresses the watch shows.
+4. Run `adb install -r` followed by the APK's file name.
+
+Menu names can differ a little between watches. It has only been tried on a Pixel Watch 3.
+
+## Add a pal
+
+Each animal is one file in [`animals/`](app/src/main/java/com/firestarterpro/metroplexpals/animals): names, voice, egg, game and drawing.
+
+1. Add its name to the end of `Species` in `Pet.kt`, with a talent and two favorite foods. Never reorder the list, because saves depend on it.
+2. Copy the closest file in `animals/`, then change the words, sounds and shapes. Pals are drawn from the feet up with simple shapes, so ears, legs and tails can move on their own.
+3. List it in `Animals` in `Animal.kt`. For a new talent, add its rule to `Engine`; for a new game, add a class to `Games.kt`.
+4. Run the tests. They check that nothing is missing and play its game, and they draw every pose to `preview/`.
+
+## Build
+
+Needs JDK 17 and Android SDK 36.
+
+- `./gradlew :app:testDebugUnitTest` checks the rules, plays every game and draws the art. `python tools/previews.py` turns the art into PNG files.
+- `./gradlew :app:assembleDebug` makes **Pals Demo**, which installs beside the real app so your own pals are safe.
+- `./gradlew :app:assembleRelease` makes the app to share. Without the signing key it is left unsigned.
+
+What's next is in [the roadmap](docs/ROADMAP.md).
