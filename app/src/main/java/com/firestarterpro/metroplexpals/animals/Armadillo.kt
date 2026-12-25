@@ -13,15 +13,18 @@ object Armadillo : Animal(Species.ARMADILLO, Say("Armadillo", "Armadillo", "Arma
     override val voice = listOf(Note(900, 500, 50, 40, Wave.NOISE), Note(900, 500, 50, 60, Wave.NOISE), Note(1100, 1700, 90))
     override val egg = 0xE8C9A0
     override val mark = 0xB4805A
+    override val wheels = floatArrayOf(-9f, 9f)
+    override val wheel = 6.5f
+    override val leg = 0xE8AC92
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val shell = rgb(0xB98A64); val dark = rgb(0x8E6245); val light = rgb(0xD9B48C); val skin = rgb(0xF0B9A0); val ear = rgb(0xE08E86); val claw = rgb(0xF6EAD7)
-        if (q.trick > 0f) {
-            val r = q.t * 9f; e(0f, -14f, 15f, 14f, shell); mark(-4f, -19f, 7f, 5f, light)
+        if (q.trick > 0f || q.whirl && (q.rush > 1.15f || q.rush < -.5f)) { // It curls up for a trick and for a boost.
+            val r = if (q.whirl) q.spin else q.t * 9f; e(0f, -14f, 15f, 14f, shell); mark(-4f, -19f, 7f, 5f, light)
             for (i in 0..3) { val a = r + i * PI.toFloat() / 4; l(cos(a) * 13, -14 + sin(a) * 12, -cos(a) * 13, -14 - sin(a) * 12, dark, 1f) }
             e(0f, -14f, 4f, 4f, light); e(cos(r) * 9, -14 + sin(r) * 8, 2.4f, 3.6f, ear); dust(q, -12f, 0f, rgb(0xCDB48A), 16f, 4); return
         }
-        val dig = q.act > 0f; val step = if (q.run) sin(q.t * 22f) * 4 else 0f; val br = if (lively) sin(q.t * 2.2f) * .5f else sin(q.t * 1.2f) * .9f
+        val dig = q.act > 0f; val step = if (q.steps) sin(q.t * 22f) * 4 else 0f; val br = if (lively) sin(q.t * 2.2f) * .5f else sin(q.t * 1.2f) * .9f
         val wag = if (lively) sin(q.t * 3f) * 2 else 0f; val low = if (!lively) 4f else 0f; val paw = if (dig) sin(q.t * 20f) * 4 else 0f
         l(-15f, -7f, -24f, -3f + wag, dark, 4.4f, 2.8f); l(-24f, -3f + wag, -31f, -5f + wag * 1.6f, dark, 2.6f, 1f); for (i in 0..3) mark(-18f - i * 3.4f, -5f + wag * i * .4f, .7f, 2.4f, light)
         if (low == 0f) {

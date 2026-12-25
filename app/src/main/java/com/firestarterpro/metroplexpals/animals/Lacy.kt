@@ -15,13 +15,16 @@ object Lacy : Animal(Species.LACY, Say("Blue Lacy", "Ranch Hound", "Blue Lacy"),
     override val mark = 0x5A6880
     override val roam = 13f
     override val bite = 25 to 30
+    override val wheels = floatArrayOf(-10f, 8f)
+    override val wheel = 8.5f
+    override val leg = 0x6C7B94
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val coat = rgb(0x6C7B94); val dark = rgb(0x4B586F); val light = rgb(0x97A5BC); val chest = rgb(0xEEF1F5); val nose = rgb(0x2B2F3C); val low = if (!lively) 13f else 0f
         val howl = q.trick > 0f; val point = q.act > 0f; val st = if (q.run) q.t * 20f else 0f; val wag = if (!lively || point) 0f else sin(q.t * (if (q.mood == Mood.HAPPY) 22f else 7f)) * 5
         if (point) l(-16f, -24f, -31f, -27f, coat, 3.4f, 1.6f) else if (lively) l(-16f, -23f, -26f + wag * .3f, -34f + abs(wag) * .3f, coat, 3.4f, 1.6f) else l(-15f, -6f, -24f, -2f, coat, 3.4f, 1.8f)
         if (low == 0f) for ((i, x) in listOf(-8f, 10f, -13f, 5f).withIndex()) {
-            val far = i < 2; val c = if (far) dark else coat; val sw = if (q.run) sin(st + (if (x > 0) 1.8f else 0f) + (if (far) .8f else 0f)) * 7 else 0f
+            val far = i < 2; val c = if (far) dark else coat; val sw = if (q.steps) sin(st + (if (x > 0) 1.8f else 0f) + (if (far) .8f else 0f)) * 7 else 0f
             if (point && i == 3) { l(x, -14f, x + 7, -10f, c, 4.4f, 3.6f); l(x + 7, -10f, x + 5, -5f, c, 3.4f, 3f); continue }
             l(x, -15f, x + sw * .4f - (if (x < 0) 1.6f else 0f), -7f, c, 5.6f, 3.8f); l(x + sw * .4f - (if (x < 0) 1.6f else 0f), -7f, x + sw, -1f, c, 3.6f, 3f); e(x + sw + 1.2f, -.4f, 3f, 1.7f, if (far) dark else light)
         } else { l(4f, -3f, 17f, -1.6f, coat, 4.6f, 4f); e(-10f, -5f, 7f, 5f, dark) }

@@ -66,9 +66,28 @@ class ChoicesTest {
         assertTrue("feet are down on the beat", abs(kotlin.math.sin(3 * Heart.HOP * 14f)) < .001f)
     }
     @Test fun `a lost pulse eases to a steady pace and nonsense is ignored`() {
-        val h = Heart(); assertFalse(h.live); h.hear(150); repeat(100) { h.frame(.05f) }; assertTrue(h.live); assertEquals(150f, h.bpm, 1f); assertEquals(Effort.STRONG, h.effort)
-        for (v in listOf(0, -5, 900)) h.hear(v); repeat(400) { h.frame(.05f) }; assertFalse(h.live); assertEquals(Heart.EASY, h.bpm, 1f); assertEquals(Effort.WARM, h.effort)
+        val h = Heart(); assertFalse(h.live); h.hear(150); repeat(100) { h.frame(.05f) }; assertTrue(h.live); assertEquals(150f, h.bpm, 1f)
+        for (v in listOf(0, -5, 900)) h.hear(v); repeat(400) { h.frame(.05f) }; assertFalse(h.live); assertEquals(Heart.EASY, h.bpm, 1f)
     }
+    /** Runs a dash for some seconds with a pulse (0 for none) and steps a minute. Hands back every cue on the way. */
+    private fun dash(d: Dash, seconds: Int, bpm: Int, pace: Float, h: Heart = Heart()): List<Cue> {
+        val all = ArrayList<Cue>(); repeat(seconds * 30) { if (bpm > 0) h.hear(bpm); d.steps(pace / 60 / 30); h.frame(1 / 30f); d.frame(1 / 30f, h); all += d.cues; d.cues.clear(); assertTrue(d.spin >= 0 && d.fill in 0f..1f && d.blur in 0f..1.01f) }; return all
+    }
+    @Test fun `a pulse of 100 is enough to go cartoon fast`() {
+        val calm = Dash(); assertEquals(emptyList<Cue>(), dash(calm, 30, 80, 0f)); assertFalse(calm.fast); assertEquals(Effort.WARM, calm.effort)
+        val d = Dash(); assertEquals(listOf(Cue.FAST), dash(d, 15, 101, 0f)); assertTrue(d.fast); val easy = d.power
+        dash(d, 15, 101, 150f); assertTrue("steps add speed", d.power > easy + .3f)
+        val hard = Dash(); dash(hard, 15, 150, 0f); assertEquals(Effort.PEAK, hard.effort)
+    }
+    @Test fun `steps make up for a calm pulse or none`() { for (bpm in listOf(0, 75)) { val d = Dash(); dash(d, 20, bpm, 110f); assertTrue("pulse $bpm", d.fast) } }
+    @Test fun `steps fill a boost that ends where it began, and the next one takes more`() {
+        val d = Dash(); val first = d.full; val cues = dash(d, 60, 110, 120f)
+        assertEquals(listOf(Cue.FAST, Cue.NEAR, Cue.WIND, Cue.ZOOM, Cue.LAP, Cue.BACK), cues.take(6)); assertTrue(d.boosts >= 1); assertTrue(d.full > first)
+        val h = Heart(); while (d.act != Act.RUN) dash(d, 1, 60, 0f, h); dash(d, 15, 60, 0f, h); assertEquals("back in the middle", 0f, d.x, 1.5f)
+        val rest = Dash(); dash(rest, 15, 60, 0f); assertEquals(0f, rest.x, .01f); assertEquals(0f, rest.charge, .01f)
+    }
+    @Test fun `tapping at a desk gets there too`() { val d = Dash(); val h = Heart(); val all = ArrayList<Cue>(); repeat(30) { d.steps(3f); all += dash(d, 1, 0, 0f, h) }; assertTrue(Cue.ZOOM in all) }
+    @Test fun `a fast heart on a bike fills the boost without steps`() { assertTrue(Cue.ZOOM in dash(Dash(), 100, 130, 0f)) }
     @Test fun `a workout only ever helps`() {
         val p = e.ready(Species.LACY, Look.KID, noon).also { it.hype = 40f }; val before = p.copy(); e.workout(p, 0); assertEquals(before, p)
         e.workout(p, 25); assertTrue(p.hype > before.hype && p.commute > before.commute); assertEquals(before.grub, p.grub); assertEquals(before.rest, p.rest); assertEquals(1, p.workouts); assertEquals(25, p.workoutMin)

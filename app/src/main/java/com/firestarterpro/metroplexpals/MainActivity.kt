@@ -10,6 +10,7 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.Sensor
@@ -27,6 +28,8 @@ import android.os.SystemClock
 import android.os.VibrationEffect
 import android.os.VibrationEffect.Composition
 import android.os.Vibrator
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -91,6 +94,8 @@ class Store(ctx: Context) {
 }
 
 class MainActivity : Activity(), SensorEventListener {
+    /** The same game on a phone: a round window, and touch where the watch has its crown. */
+    val phone by lazy { !packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) }
     private lateinit var store: Store
     private lateinit var view: GameView
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
@@ -98,7 +103,9 @@ class MainActivity : Activity(), SensorEventListener {
     private var trap: OnBackInvokedCallback? = null
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); store = Store(this); view = GameView(this, store); setContentView(view); demo(intent)
+        super.onCreate(b); store = Store(this); view = GameView(this, store)
+        if (phone) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT // Tilting is a control, so the picture must not turn with it.
+        setContentView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)); demo(intent)
         if (b == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) alert(intent)
         if (store.spot) Spots.watch(this, true)
     }
@@ -114,7 +121,7 @@ class MainActivity : Activity(), SensorEventListener {
         view.autoplay = i?.getBooleanExtra("auto", false) == true; i?.getFloatExtra("act", -1f)?.let { view.demoAct = it }
         if (i?.hasExtra("hour") == true) view.demoHour = i.getFloatExtra("hour", 12f)
         if (store.frozen && i != null) { view.scenery = Scenery.read(i.getStringExtra("scenery")); view.light = Light.valueOf(i.getStringExtra("light") ?: "REAL"); view.demoDay = if (i.hasExtra("md")) i.getIntExtra("md", 101) else 805 }
-        view.demoBpm = i?.getIntExtra("bpm", 0) ?: 0
+        view.demoBpm = i?.getIntExtra("bpm", 0) ?: 0; view.demoSteps = i?.getFloatExtra("pace", 0f) ?: 0f
         i?.getStringExtra("open")?.let { view.demoOpen(it, i.getIntExtra("pick", 0)) }
     }
 
@@ -142,15 +149,19 @@ class MainActivity : Activity(), SensorEventListener {
         val h = sensors.getDefaultSensor(Sensor.TYPE_HEART_RATE); if (h != null && !on) sensors.unregisterListener(this, h)
         feeling = on && h != null && allowed(heartPermission) && sensors.registerListener(this, h, SensorManager.SENSOR_DELAY_NORMAL)
         if (on && !feeling) android.util.Log.i("Pals", "No pulse: sensor ${if (h == null) "missing" else "found"}, ${if (allowed(heartPermission)) "allowed" else "not allowed"}")
+        val s = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) ?: return
+        if (!on) sensors.unregisterListener(this, s) else if (allowed(Manifest.permission.ACTIVITY_RECOGNITION)) sensors.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
     }
     private var since = 0L
-    /** Asks for the heart rate the first time. A workout goes ahead without it too. */
+    /** Asks for the heart rate and steps the first time. A workout goes ahead without them too. */
     fun workout(from: Long = 0) {
         since = from
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HEART_RATE) && !allowed(heartPermission)) requestPermissions(arrayOf(heartPermission), 3) else view.startWorkout(from)
+        val need = listOf(PackageManager.FEATURE_SENSOR_HEART_RATE to heartPermission, PackageManager.FEATURE_SENSOR_STEP_DETECTOR to Manifest.permission.ACTIVITY_RECOGNITION).filter { (has, p) -> packageManager.hasSystemFeature(has) && !allowed(p) }.map { it.second }
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 3) else view.startWorkout(from)
     }
     override fun onSensorChanged(e: SensorEvent) {
         if (e.sensor.type == Sensor.TYPE_HEART_RATE) { if (e.accuracy > SensorManager.SENSOR_STATUS_UNRELIABLE) view.heart.hear(e.values[0].roundToInt()); return }
+        if (e.sensor.type == Sensor.TYPE_STEP_DETECTOR) { view.dash.steps(1f); return }
         if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) { val x = e.values[0]; view.tilt = view.tilt * .7f + (if (kotlin.math.abs(x) < .7f) 0f else x) * .3f; return }
         val total = e.values[0]; val base = store.stepBase; store.stepBase = total
         if (base in 0f..total) view.pet?.let { store.engine.steps(it, (total - base).toInt()) }

@@ -16,13 +16,17 @@ object Roadrunner : Animal(Species.ROADRUNNER, Say("Roadrunner", "Roadrunner", "
     override val pattern = 2
     override val roam = 16f
     override val bite = 24 to 42
+    override val wheels = floatArrayOf(1f)
+    override val wheel = 9.5f
+    override val leg = 0x8FA3B8
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val back = rgb(0x8A6A4B); val dark = rgb(0x46332A); val pale = rgb(0xEFE0C4); val leg = rgb(0x8FA3B8); val beak = rgb(0x5B5866); val low = if (!lively) 11f else 0f
         val dash = q.trick > 0f || q.run || q.act > 0f && !q.metro; val wag = if (lively) sin(q.t * 2.6f) * 2.5f else 3f; val lift = if (dash) 9f else 0f
         for (i in 0..2) { val y = i * 2.6f; l(-8f, -21f + low + y * .4f, -33f + i * 3, -36f + low + wag + lift + y * 2, if (i == 1) back else dark, 4f, 2.6f) }
         e(-33f, -35.6f + low + wag + lift, 1.6f, 1.4f, WHITE); e(-28f, -28.6f + low + wag + lift, 1.5f, 1.3f, WHITE)
-        if (dash) {
+        if (q.whirl) dust(q, -8f, 0f, rgb(0xD9C49A), 26f, 6)
+        else if (dash) {
             for (i in 0..5) { val a = q.t * 26f + i * PI.toFloat() / 3; l(1f, -7f, 1f + cos(a) * 8, -7f + sin(a) * 7, if (i % 2 == 0) leg else mix(leg, WHITE, .5f), 2f, 1f) }
             for (a in 0..24) dot(1f + cos(a * .26f) * 8.6f, -7f + sin(a * .26f) * 7.4f, mix(leg, WHITE, .3f)); dust(q, -8f, 0f, rgb(0xD9C49A), 26f, 6)
         } else if (low == 0f) for ((x, d) in listOf(3f to 1f, -3f to -1f)) { val c = if (d > 0) mix(leg, INK, .25f) else leg; l(x, -14f, x - 3, -7f, c, 2.4f); l(x - 3, -7f, x, 0f, c, 2f); l(x - 2, 0f, x + 5, 0f, c, 1.6f) }

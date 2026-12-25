@@ -73,4 +73,18 @@ class PreviewTest {
             save(o, File(root, "preview/hats-${part + 1}.rgba"), 1)
         }
     }
+
+    /** Every pal at full speed, then one boost from wind-up to skid. */
+    @Test fun speed() {
+        val n = Scenes.N; val c = Critters(); val o = Px(5 * n, 4 * n)
+        fun shot(k: Species, z: Zone, d: Dash, h: Heart, t: Float): Px { val s = Px(n, n)
+            if (z == Zone.RANCH) Scenes.ranch(s, t, 11f, Weather.CLEAR) else Scenes.metro(s, t, 11f, Weather.CLEAR); val off = d.act == Act.GONE; val x = 56 + d.x; Speed.world(s, d.blur, t * 280)
+            if (d.whirl) Speed.kick(s, x, 94f, t, if (d.act == Act.RUN) d.power.coerceAtMost(1f) else 1f, rgb(0xE8D3A2), off || d.effort == Effort.PEAK && d.act == Act.RUN); if (off) { Speed.cloud(s, 46f, 94f, d.at, rgb(0xE8D3A2)); Speed.ribbons(s, x, 66f, listOf(Scenes.HYPE, Scenes.RAIL, rgb(0x35E0D0))) }
+            c.put(s, k, Pose(h.step, path = Path.RANCH_HAND, run = true, rush = d.rush, spin = if (d.whirl) d.spin else -1f), x, 94, shadow = 94, ghosts = if (off) 4 else if (d.act == Act.RUN && d.fast) d.effort.ordinal else 0, gap = if (off) 15 else 8)
+            Scenes.ring(s, .8f, .5f, .4f, .4f, z, .1f); Speed.bar(s, d, t); return s }
+        for ((i, k) in Species.entries.withIndex()) { val d = Dash(); val h = Heart(); val bpm = 104 + i % 5 * 14; repeat(150 + i * 3) { h.hear(bpm); h.frame(.033f); d.frame(.033f, h) }; o.blit(shot(k, if (i < 5) Zone.RANCH else Zone.METRO, d, h, 5f + i * .13f), i % 5 * n, i / 5 * n) }
+        val d = Dash(); val h = Heart(); var t = 0f; var shown = 0; val want = listOf(Act.RUN to .5f, Act.WIND to .2f, Act.WIND to 1.1f, Act.GONE to .25f, Act.GONE to .4f, Act.GONE to .7f, Act.GONE to .85f, Act.BACK to .15f, Act.BACK to .5f, Act.BACK to .8f)
+        while (shown < 10 && t < 200) { h.hear(112); d.steps(.08f); h.frame(.033f); d.frame(.033f, h); t += .033f; val (a, at) = want[shown]; if (d.act == a && (if (a == Act.RUN) d.near else d.at >= at)) { o.blit(shot(Species.LACY, Zone.RANCH, d, h, t), shown % 5 * n, (2 + shown / 5) * n); shown++ } }
+        save(o, File(root, "preview/speed.rgba"), 3)
+    }
 }

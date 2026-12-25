@@ -15,10 +15,11 @@ object Bat : Animal(Species.BAT, Say("Bridge Bat", "Night Bat", "Murciélago"), 
     override val mark = 0x5B3F8C
     override val sideways = false
     override val bite = -6 to 17
+    override val wheels = floatArrayOf()
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val neon = q.path == Path.HYBRID; val fur = rgb(0x7A5AA8); val dark = rgb(0x4B3470); val belly = rgb(0xC9A9E8); val wing = rgb(0x5E4388); val ear = rgb(0xF29BB6); val bone = if (neon) rgb(0x35E0D0) else dark
-        val f = if (!lively) 0f else sin(q.t * (if (q.run || q.mood == Mood.HAPPY || q.act > 0) 20f else 9f)); val loop = if (q.trick > 0f) 1 - q.trick else 0f
+        val f = if (!lively) 0f else if (q.whirl) sin(q.spin * 2) else sin(q.t * (if (q.run || q.mood == Mood.HAPPY || q.act > 0) 20f else 9f)); val loop = if (q.trick > 0f) 1 - q.trick else 0f
         val hy = if (!lively) -18f else -26f + sin(q.t * 3f) * 2.5f - sin(loop * 3.14f) * 7 - if (q.act > 0) sin(q.act * 3.14f) * 9 else 0f; val spin = if (q.trick > 0) 1.15f else 1f
         if (loop > 0f) turn(sin(loop * 6.28f) * .5f, 0f, hy)
         for (d in listOf(-1f, 1f)) {

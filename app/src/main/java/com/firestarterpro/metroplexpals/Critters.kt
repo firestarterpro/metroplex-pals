@@ -13,31 +13,37 @@ enum class Mood { OK, HAPPY, SAD, SLEEP, FOCUS, WILD }
 class Pose(val t: Float, val mood: Mood = Mood.OK, val stage: Stage = Stage.ADULT, val path: Path = Path.NONE, val chew: Boolean = false, val trick: Float = 0f,
            val lookX: Int = 0, val lookY: Int = 0, val run: Boolean = false, val zone: Zone = Zone.RANCH, val act: Float = 0f, val dark: Float = 0f,
            /** The picture of a chosen hat and how it fits. It takes the place of the grown pal's own hat or headphones. */
-           val hat: Px? = null, val fit: Hat = Hat.OWN) {
+           val hat: Px? = null, val fit: Hat = Hat.OWN,
+           /** Cartoon speed: above 0 it stretches forward, below 0 it leans back. `spin` turns the wheels its legs blur into; under 0 there are none. */
+           val rush: Float = 0f, val spin: Float = -1f) {
+    val whirl get() = spin >= 0
+    /** True when each leg is drawn stepping by itself. */
+    val steps get() = run && !whirl
     val metro get() = zone == Zone.METRO
 }
 
 /** Drawing tools shared by every animal. Units are art pixels from the feet at (0, 0): x to the right, y negative going up. */
 class Brush {
-    companion object { const val W = 112; const val H = 84; const val FX = 56f; const val FY = 74f }
+    companion object { const val W = 144; const val H = 84; const val FX = 72f; const val FY = 74f }
     val px = Px(W, H)
     private var s = 1f; private var oy = 0f; private var rot = 0f; private var co = 1f; private var si = 0f; private var ax = 0f; private var ay = 0f
     private val airy = ArrayList<() -> Unit>()
     /** Dust, sparkles and sound waves: drawn last, without the dark outline. */
     fun air(f: () -> Unit) { val r = rot; val x = ax; val y = ay; airy += { turn(r, x, y); f() } }
     fun finish() { px.outline(INK); airy.forEach { it() }; airy.clear() }
-    fun start(scale: Float, hop: Float) { px.clear(); airy.clear(); s = scale; oy = hop; turn(0f, 0f, 0f) }
+    private var kx = 1f; private var ky = 1f; private var lean = 0f
+    fun start(scale: Float, hop: Float, rush: Float = 0f) { px.clear(); airy.clear(); s = scale; oy = hop; kx = 1 + rush * if (rush > 0) .2f else .1f; ky = 1 - rush * if (rush > 0) .13f else -.02f; lean = rush * if (rush > 0) .2f else .42f; turn(0f, 0f, 0f) }
     /** Leans everything drawn after this around a point. Negative tips the nose up. */
     fun turn(a: Float, x: Float, y: Float) { rot = a; co = cos(a); si = sin(a); ax = x; ay = y }
-    private fun X(x: Float, y: Float) = FX + ((x - ax) * co - (y - ay) * si + ax) * s
-    private fun Y(x: Float, y: Float) = FY + ((x - ax) * si + (y - ay) * co + ay + oy) * s
-    fun e(x: Float, y: Float, rx: Float, ry: Float, c: Int, tilt: Float = 0f) = px.ellR(X(x, y), Y(x, y), rx * s, ry * s, rot + tilt, c)
+    private fun X(x: Float, y: Float) = FX + (((x - ax) * co - (y - ay) * si + ax) * kx - ((x - ax) * si + (y - ay) * co + ay) * lean) * s
+    private fun Y(x: Float, y: Float) = FY + (((x - ax) * si + (y - ay) * co + ay) * ky + oy) * s
+    fun e(x: Float, y: Float, rx: Float, ry: Float, c: Int, tilt: Float = 0f) = px.ellR(X(x, y), Y(x, y), rx * s * kx, ry * s * ky, rot + tilt, c)
     fun l(x0: Float, y0: Float, x1: Float, y1: Float, c: Int, a: Float, b: Float = a) = px.line(X(x0, y0), Y(x0, y0), X(x1, y1), Y(x1, y1), c, a * s, b * s)
     fun dot(x: Float, y: Float, c: Int) = px.p(X(x, y).toInt(), Y(x, y).toInt(), c)
     fun poly(c: Int, vararg v: Float) { val o = FloatArray(v.size); for (i in v.indices step 2) { o[i] = X(v[i], v[i + 1]); o[i + 1] = Y(v[i], v[i + 1]) }; px.poly(c, *o) }
     /** Recolours a spot only where the animal is already drawn, so markings never spill over the edge. */
     fun mark(x: Float, y: Float, rx: Float, ry: Float, c: Int, k: Float = 1f) {
-        val cx = X(x, y); val cy = Y(x, y); val a = rx * s; val b = ry * s
+        val cx = X(x, y); val cy = Y(x, y); val a = rx * s * kx; val b = ry * s * ky
         for (j in (cy - b).toInt()..(cy + b).toInt() + 1) for (i in (cx - a).toInt()..(cx + a).toInt() + 1) { val u = (i - cx) / a; val v = (j - cy) / b; if (u * u + v * v <= 1f) px.shadeAt(i, j, c, k) }
     }
 
@@ -106,6 +112,12 @@ class Brush {
     }
     /** Two little music notes drifting up. */
     fun tune(q: Pose, x: Float, y: Float) = air { for (i in 0..1) { val k = (q.t * .9f + i * .5f) % 1f; val nx = x + k * 9 + sin(q.t * 6 + i) * 1.5f; val ny = y - k * 16; val c = rgb(if (i == 0) 0xFFD54A else 0x35E0D0); e(nx, ny, 1.8f, 1.4f, c); l(nx + 1.4f, ny, nx + 1.4f, ny - 5, c, 1f); l(nx + 1.4f, ny - 5, nx + 3.6f, ny - 4, c, 1f) } }
+    /** Legs going too fast to see: a blurred wheel that stands on the ground at x. */
+    fun wheel(x: Float, r: Float, c: Int, spin: Float) {
+        val y = -r + .5f; e(x, y, r, r, c); e(x, y, r * .86f, r * .86f, mix(c, INK, .3f))
+        for (i in 0..2) for (j in 0..6) { val a = spin + i * 2.094f - j * .13f; val u = r * (.28f + j * .1f); e(x + cos(a) * u, y + sin(a) * u, r * .2f, r * .2f, mix(c, WHITE, .55f - j * .05f)) }
+        e(x, y, r * .24f, r * .24f, mix(c, INK, .5f))
+    }
     /** Bits of dirt or dust flying back from the feet. */
     fun dust(q: Pose, x: Float, y: Float, c: Int, wide: Float = 22f, n: Int = 6) = air { for (i in 0 until n) { val k = (q.t * 1.9f + i / n.toFloat()) % 1f; e(x - k * wide, y - sin(k * 3.1f) * (6 + i % 3 * 3), 1.7f - k, 1.5f - k, c) } }
 }
@@ -117,19 +129,22 @@ class Critters {
     fun draw(k: Species, q: Pose): Px {
         val scale = when (q.stage) { Stage.EGG -> 1f; Stage.BABY -> 0.62f; Stage.KID -> 0.76f; Stage.TEEN -> 0.9f; Stage.ADULT -> 1.05f }
         val lively = q.mood != Mood.SLEEP
-        b.start(scale, if (q.run) -abs(sin(q.t * 14f)) * 3f else if (q.mood == Mood.HAPPY || q.mood == Mood.WILD) -abs(sin(q.t * 8f)) * 5f else 0f)
+        b.start(scale, if (q.run) -abs(sin(q.t * 14f)) * 3f else if (q.mood == Mood.HAPPY || q.mood == Mood.WILD) -abs(sin(q.t * 8f)) * 5f else 0f, q.rush)
         val a = Animals.of(k)
         if (q.stage == Stage.EGG) egg(a, q) else with(a) { b.draw(q, lively) }
+        if (q.whirl) for ((i, x) in a.wheels.withIndex()) b.wheel(x, a.wheel, rgb(a.leg), q.spin + i * 1.1f)
         b.finish()
         if (q.dark > 0f) b.px.shade(rgb(0x101A4A), q.dark * .16f)
         return b.px
     }
 
     /** Draws a pet into a scene with its feet at (x, y), and a soft shadow under it. */
-    fun put(o: Px, k: Species, q: Pose, x: Float, y: Int, flipX: Boolean = false, flipY: Boolean = false, shadow: Int = y) {
+    fun put(o: Px, k: Species, q: Pose, x: Float, y: Int, flipX: Boolean = false, flipY: Boolean = false, shadow: Int = y, ghosts: Int = 0, gap: Int = 9) {
         val s = draw(k, q)
         if (!flipY) { val r = when (q.stage) { Stage.EGG -> 11f; Stage.BABY -> 11f; Stage.KID -> 14f; Stage.TEEN -> 17f; Stage.ADULT -> 20f }
             for (j in -3..3) for (i in -r.toInt()..r.toInt()) if (i * i / (r * r) + j * j / 9f <= 1f) o.shadeAt(x.toInt() + i, shadow + j, INK, .26f) }
+        // Afterimages, faintest first.
+        for (g in ghosts downTo 1) { val gx = (x - Brush.FX).toInt() - g * gap; val gy = y - Brush.FY.toInt(); val a = .5f / g; for (j in 0 until s.h) for (i in 0 until s.w) { val c = s.a[j * s.w + i]; if (c != 0) o.shadeAt(gx + i, gy + j, mix(c, WHITE, .25f), a) } }
         o.blit(s, (x - if (flipX) Brush.W - 1 - Brush.FX else Brush.FX).toInt(), y - if (flipY) Brush.H - 1 - Brush.FY.toInt() else Brush.FY.toInt(), flipX, flipY)
     }
 

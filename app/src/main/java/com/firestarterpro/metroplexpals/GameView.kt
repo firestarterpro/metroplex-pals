@@ -38,9 +38,9 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     private val pill = Paint(Paint.ANTI_ALIAS_FLAG)
     private val eng = store.engine
     var pet: Pet? = store.load()
-    var words = Words(store.lang)
+    var words = Words(store.lang, host.phone)
     var mode = if (pet == null) Mode.PICK else Mode.HOME
-    var demoHour: Float? = null; var demoDay: Int? = null; var demoBpm = 0
+    var demoHour: Float? = null; var demoDay: Int? = null; var demoBpm = 0; var demoSteps = 0f
     var scenery = store.scenery; var light = store.light
 
     private var items = listOf<Item>(); private var at = 0; private var slide = 0f
@@ -62,6 +62,8 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     private val factor = ViewConfiguration.get(host).scaledVerticalScrollFactor
 
     init { isFocusable = true; isFocusableInTouchMode = true; keepScreenOn = false }
+    /** Always square, so a phone shows the same round picture in the middle of its screen. */
+    override fun onMeasure(w: Int, h: Int) { val side = minOf(MeasureSpec.getSize(w), MeasureSpec.getSize(h)); setMeasuredDimension(side, side) }
 
     private val ms get() = SystemClock.elapsedRealtime()
     private val now get() = System.currentTimeMillis() / 60_000
@@ -149,15 +151,15 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     }
     fun openScenery() { if (pet != null && pet?.stage != Stage.EGG) chooser(Ask.SCENE, Scenery.all.indexOf(scenery)) }
     private fun openSettings(start: Int = 0) {
-        val p = pet ?: return
-        open(listOf(
-            Item(Icons.lang, words.lang.label, true, "icon_language_globe") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang); openSettings(0) },
+        val p = pet ?: return; val k = if (host.phone) 4 else 5 // Only a watch can notice workouts by itself.
+        open(listOfNotNull(
+            Item(Icons.lang, words.lang.label, true, "icon_language_globe") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang, host.phone); openSettings(0) },
             Item(Icons.bell, words.hollers(store.hollers), true, "icon_notification_bell") { host.toggleHollers(); openSettings(1) },
             Item(Icons.bell, words.seasonAlerts(store.seasons), true, "icon_winter_gift_box") { host.toggleSeasons(); openSettings(2) },
             Item(Icons.boot, words.stepsBonus(store.steps), true, "icon_step_bonus_shoe") { host.toggleSteps(); openSettings(3) },
-            Item(Icons.health, words.spot(store.spot), true, "icon_health_heart") { host.toggleSpot(); openSettings(4) },
-            Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(5) },
-            Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(6) },
+            if (host.phone) null else Item(Icons.health, words.spot(store.spot), true, "icon_health_heart") { host.toggleSpot(); openSettings(4) },
+            Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(k) },
+            Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(k + 1) },
             if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true, "icon_retire_barn") { confirm { store.legacy = eng.retire(p); newEgg() } }
             else Item(Icons.egg, words.startOver(), true, "icon_spotted_egg") { confirm { newEgg() } }), start, toRoot, ::openSettings)
     }
@@ -194,11 +196,12 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     // ---- working out together ----
     var heart = Heart(); private set
+    var dash = Dash(); private set
     private var sweatFrom = 0L; private var brightUntil = 0L
     /** `since` is when a workout that the watch spotted began, in epoch minutes, so its first minutes count too. */
     fun startWorkout(since: Long = 0) {
         val p = pet ?: return; if (p.stage == Stage.EGG) return
-        heart = Heart(); if (sweatFrom == 0L) sweatFrom = if (since in now - 60..now) since else now
+        heart = Heart(); dash = Dash(); if (sweatFrom == 0L) sweatFrom = if (since in now - 60..now) since else now
         store.sweat(sweatFrom, now); p.asleep = false; awake(); brightUntil = ms + 120_000; go(Mode.WORKOUT); say(words.workoutHint(), 3500); host.buzz(Buzz.HEART)
     }
     private fun endWorkout(end: Long = now) {
@@ -211,16 +214,30 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (store.frozen) return
         if (sweatFrom == 0L) sweatFrom = store.sweatFrom
         if (sweatFrom == 0L) return
-        heart = Heart(); brightUntil = ms + 120_000; if (now - store.sweatSeen > 180) endWorkout(store.sweatSeen) else if (mode != Mode.WORKOUT) go(Mode.WORKOUT)
+        heart = Heart(); dash = Dash(); brightUntil = ms + 120_000; if (now - store.sweatSeen > 180) endWorkout(store.sweatSeen) else if (mode != Mode.WORKOUT) go(Mode.WORKOUT)
     }
     private fun workout(p: Pet, t: Float, dt: Float) {
-        if (demoBpm > 0) heart.hear(demoBpm); heart.frame(dt); keepScreenOn = ms < brightUntil; if (sweatFrom > 0) store.sweat(sweatFrom, now)
-        scene(p, t); roll += dt * heart.bpm * .42f; val dark = Scenes.dark(hour); val trick = (1 - (ms - trickAt) / 900f).coerceIn(0f, 1f)
+        if (demoBpm > 0) heart.hear(demoBpm); dash.steps(demoSteps * dt); heart.frame(dt); dash.frame(dt, heart); dash.cues.forEach { cue(it) }; dash.cues.clear(); keepScreenOn = ms < brightUntil; if (sweatFrom > 0) store.sweat(sweatFrom, now)
+        scene(p, t); Speed.world(o, dash.blur, roll); roll += dt * (heart.bpm * .42f + dash.blur * 280); val dark = Scenes.dark(hour); val trick = (1 - (ms - trickAt) / 900f).coerceIn(0f, 1f)
         val dust = mix(rgb(if (p.zone == Zone.RANCH) 0xE8D3A2 else 0xC9D2E6), rgb(0x101A4A), dark * .5f)
         for (i in 0 until 9) { val x = 114 - (roll * (1 + i % 3 * .25f) + i * 41) % 130; o.rect(x.toInt(), 93 + i * 5 % 13, 5 + i % 3 * 3, 1, dust) }
-        critters.put(o, p.species, Pose(heart.step, if (trick > 0) Mood.HAPPY else Mood.OK, p.seenStage, p.seenPath, trick = trick, run = true, zone = p.zone, dark = dark, hat = hatPx(hatOf(p)), fit = hatOf(p)), 56f, 94)
+        val x = 56 + dash.x; val kind = Animals.of(p.species); val off = dash.act == Act.GONE
+        if (dash.whirl) Speed.kick(o, x, 94f, t, if (off || dash.act == Act.WIND) 1f else dash.power.coerceAtMost(1f), dust, off || dash.act == Act.RUN && dash.effort == Effort.PEAK)
+        if (off) { if (dash.at < 1.2f) Speed.cloud(o, 46f, 94f, dash.at, dust); Speed.ribbons(o, x, 66f, listOf(Scenes.HYPE, Scenes.RAIL, rgb(0x35E0D0))) }
+        val mood = if (trick > 0 || off || dash.act == Act.BACK) Mood.HAPPY else if (dash.act == Act.WIND) Mood.WILD else Mood.OK
+        critters.put(o, p.species, Pose(heart.step, mood, p.seenStage, p.seenPath, trick = if (dash.whirl) 0f else trick, run = true, zone = p.zone, dark = dark, hat = hatPx(hatOf(p)), fit = hatOf(p), rush = dash.rush, spin = if (dash.whirl) dash.spin else -1f),
+            x, 94 - if (dash.whirl) (sin((1 - trick) * 3.14f) * 14 * (if (trick > 0) 1 else 0)).toInt() else 0, shadow = 94, ghosts = if (off) 4 else if (dash.act == Act.RUN && dash.fast) dash.effort.ordinal else 0, gap = if (off) 15 else if (kind.sideways) 8 else 6)
         Scenes.weather(o, t, eng.weather(p, now), 74); Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, p.commute / 100, p.zone, t)
-        val k = 1.5f + heart.thump * .8f; val c = rgb(0xFF4F6D); o.ell(38 - 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.ell(38 + 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.poly(c, 38 - 3.2f * k, 21 + .7f * k, 38 + 3.2f * k, 21 + .7f * k, 38f, 21 + 4.4f * k)
+        Speed.bar(o, dash, t); val k = 1.5f + heart.thump * .8f; val c = rgb(0xFF4F6D); o.ell(38 - 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.ell(38 + 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.poly(c, 38 - 3.2f * k, 21 + .7f * k, 38 + 3.2f * k, 21 + .7f * k, 38f, 21 + 4.4f * k)
+    }
+
+    private fun cue(c: Cue) = when (c) {
+        Cue.FAST -> { host.buzz(Buzz.GALLOP); host.sing(Sfx.jump) }
+        Cue.NEAR -> { host.buzz(Buzz.HEART); host.sing(Sfx.warm(6)) }
+        Cue.WIND -> { host.buzz(Buzz.ROLL); host.sing(Sfx.windUp) }
+        Cue.ZOOM -> { host.buzz(Buzz.PARTY); host.sing(Sfx.zoom) }
+        Cue.LAP -> host.buzz(Buzz.CLACK)
+        Cue.BACK -> { host.buzz(Buzz.THUD); host.sing(Animals.of(pet?.species ?: Species.LACY).voice) }
     }
 
     private fun tapEgg() {
@@ -230,16 +247,17 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     }
 
     // ---- input ----
-    private var downX = 0f; private var downY = 0f; private var downMode = Mode.HOME; private var held = false
+    private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var downMode = Mode.HOME; private var held = false
     private val hold = Runnable { if (downMode == Mode.HOME && mode == Mode.HOME && pet?.stage != Stage.EGG) { held = true; clockIn() } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; downMode = mode; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n } }
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; lastX = e.x; downMode = mode; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n } }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) + abs(e.y - downY) > width * .06f) removeCallbacks(hold)
                 if (mode == Mode.GAME) moves.drag = e.x / width * n
+                if (mode == Mode.RIDE) { val d = abs(e.x - lastX) / width; driven += d * .12f; roll += d * 90 }; lastX = e.x
                 lookX = sign(e.x / width * n - px).toInt() * 1; lookY = if (e.y > height * .7f) 1 else -1; lookUntil = ms + 1500
             }
             MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); moves.held = false }
@@ -262,7 +280,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     private fun tap(tx: Float = 57f, ty: Float = 57f) {
         when (mode) {
             Mode.HOME -> if (pet?.stage == Stage.EGG) tapEgg() else if (!tapBubble(tx, ty)) tapPet()
-            Mode.WORKOUT -> { trickAt = ms; brightUntil = ms + 120_000; host.buzz(Buzz.TICK) }
+            Mode.WORKOUT -> { trickAt = ms; brightUntil = ms + 120_000; dash.steps(3f); host.buzz(Buzz.TICK) }
             Mode.MENU -> { val i = items.getOrNull(at) ?: return; if (up == null) rootAt = at; if (!i.stay) go(Mode.HOME); i.run(); pet?.let { store.save(it) } }
             Mode.PICK -> choose(at.mod(choices))
             Mode.STATS -> go(Mode.HOME)
@@ -319,7 +337,8 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
             Mode.MENU, Mode.PICK -> if (abs(crownSum) > 56) { move(sign(crownSum).toInt()); crownSum = 0f }
             Mode.GAME -> moves.crown += d
             Mode.RIDE -> { driven += abs(d) / 5200f; roll += abs(d) * .16f }
-            Mode.STATS, Mode.WORKOUT -> {}
+            Mode.WORKOUT -> { dash.steps(abs(d) / 28); brightUntil = ms + 120_000 }
+            Mode.STATS -> {}
         }
         return true
     }
@@ -333,6 +352,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         slide *= .72f
         val p = pet
         if (p == null || mode == Mode.PICK) pick(t) else when (mode) { Mode.GAME -> game(p, t, dt); Mode.RIDE -> ride(p, t, dt); Mode.WORKOUT -> workout(p, t, dt); else -> home(p, t, dt) }
+        if (host.phone) for (y in 0 until n) for (x in 0 until n) if ((x - 56.5f) * (x - 56.5f) + (y - 56.5f) * (y - 56.5f) > 57 * 57) o.a[y * n + x] = Color.BLACK
         bmp.setPixels(o.a, 0, n, 0, 0, n, n)
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
@@ -531,8 +551,11 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
             }
             mode == Mode.WORKOUT && p != null -> {
                 line(c, if (heart.live) "${heart.bpm.toInt()}" else "--", .225f, .115f, Color.WHITE, .4f)
-                if (ms < saidUntil) line(c, said, .9f, .05f, box = true, wide = .54f)
-                else line(c, "${if (host.feeling || heart.live) words.effort(heart.effort, heart.live) else words.noPulse()} · ${words.minutes((now - sweatFrom).toInt())}", .9f, .05f, Scenes.RAIL, .54f, true)
+                if (dash.boosts > 0) { text.textSize = height * .05f; text.color = 0xFF0B0D18.toInt(); c.drawText("x${dash.boosts}", width * .735f + 2, height * .295f + 2, text); text.color = Scenes.RAIL; c.drawText("x${dash.boosts}", width * .735f, height * .295f, text) }
+                if (dash.act == Act.GONE) line(c, words.zoom(), .56f + sin(t * 40) * .008f, .19f, Scenes.RAIL, .8f)
+                val pace = when { dash.act == Act.WIND -> words.windUp(); dash.near -> words.stepsLeft(dash.left); dash.whirl -> words.effort(dash.effort, true); host.feeling || heart.live -> words.effort(Effort.WARM, heart.live); else -> words.noPulse() }
+                if (ms < saidUntil && dash.act == Act.RUN) line(c, said, .9f, .05f, box = true, wide = .54f)
+                else line(c, if (dash.near || dash.act == Act.WIND) pace else "$pace · ${words.minutes((now - sweatFrom).toInt())}", .9f, .05f, Scenes.RAIL, .54f, true)
             }
             p == null || mode == Mode.PICK -> { val k = Species.entries[at.mod(Species.entries.size)]; line(c, if (p == null) words.pickEgg() else words.pickPal(), .23f, .064f, box = true); line(c, words.species(k), .79f, .068f, Scenes.RAIL, .66f); line(c, words.knack(k), .87f, .05f, wide = .5f) }
             mode == Mode.MENU -> {

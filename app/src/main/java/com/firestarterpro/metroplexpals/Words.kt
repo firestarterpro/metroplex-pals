@@ -3,7 +3,7 @@ package com.firestarterpro.metroplexpals
 enum class Lang(val label: String) { TX("Texas"), EN("English"), ES("Español") }
 
 /** Every word on screen. Texas mode changes with the zone; English and Spanish stay put. */
-class Words(val lang: Lang) {
+class Words(val lang: Lang, val phone: Boolean = false) {
     private fun w(zone: Zone, ranch: String, metro: String, en: String, es: String) = when (lang) {
         Lang.TX -> if (zone == Zone.RANCH) ranch else metro
         Lang.EN -> en
@@ -75,18 +75,21 @@ class Words(val lang: Lang) {
     }
     fun workout(z: Zone) = w(z, "Break a Sweat", "Hit the Gym", "Work out", "Entrenar")
     fun effort(e: Effort, live: Boolean) = if (!live) s("Feelin' for a pulse", "Finding your pulse", "Buscando tu pulso") else when (e) {
-        Effort.WARM -> s("Warmin' up", "Warming up", "Calentando"); Effort.MOVING -> s("Movin' now", "Good pace", "Buen ritmo"); Effort.STRONG -> s("Workin' hard", "Strong!", "¡Fuerte!"); Effort.PEAK -> s("Full gallop!", "All out!", "¡A tope!")
+        Effort.WARM -> s("Warmin' up", "Warming up", "Calentando"); Effort.MOVING -> s("Hold yer hat!", "Zooming!", "¡Volando!"); Effort.STRONG -> s("Like greased lightnin'", "Turbo!", "¡Turbo!"); Effort.PEAK -> s("Boots on fire!", "On fire!", "¡En llamas!")
     }
     fun workoutHint() = s("Swipe right when you're done", "Swipe right to finish", "Desliza para terminar")
+    fun stepsLeft(n: Int) = s("$n steps to blastoff!", "$n steps to blast off!", "¡$n pasos para despegar!")
+    fun windUp() = s("Hang on now...", "Wait for it...", "Espera...")
+    fun zoom() = s("YEEHAW!", "ZOOOM!", "¡ZUUUM!")
     fun noPulse() = s("No pulse", "No pulse", "Sin pulso")
     fun workedOut(min: Int) = if (min < 1) s("Just gettin' started", "Short and sweet", "¡Cortito!") else s("Dang fine work! $min min", "Great workout! $min min", "¡Gran entreno! $min min")
     fun workedTotal(min: Int) = s("Sweat $min min", "Workouts $min min", "Entrenos $min min")
     fun spotted(pal: String) = s("Workin' out? $pal wants in", "Working out? $pal wants to join", "¿Entrenando? $pal quiere ir")
     fun spot(on: Boolean) = s("Spot workouts", "Spot workouts", "Notar entrenos") + if (on) " ✓" else " –"
 
-    fun privacy() = s("Your heart rate is only read while a workout is open here. It sets your pal's pace. It is never saved and never sent anywhere.\n\nStep counts feed the step bonus and help spot workouts, and only if you turn those on.\n\nThis app can't use the internet.",
-        "Your heart rate is only read while a workout is open in this app. It sets your pal's pace. It is never saved and never sent anywhere.\n\nStep counts are used for the step bonus and to notice workouts, and only if you turn those on.\n\nThis app cannot use the internet.",
-        "Tu pulso solo se lee mientras hay un entreno abierto en esta app. Marca el ritmo de tu mascota. Nunca se guarda ni se envía.\n\nLos pasos se usan para el bono de pasos y para notar entrenos, y solo si los activas.\n\nEsta app no puede usar internet.")
+    fun privacy() = s("Your heart rate is only read while a workout is open here. It sets your pal's pace. It is never saved and never sent anywhere.\n\nYour steps speed your pal up while a workout is open. Outside of one they feed the step bonus and help spot workouts, and only if you turn those on.\n\nThis app can't use the internet.",
+        "Your heart rate is only read while a workout is open in this app. It sets your pal's pace. It is never saved and never sent anywhere.\n\nYour steps speed your pal up while a workout is open. Outside of one they are used for the step bonus and to notice workouts, and only if you turn those on.\n\nThis app cannot use the internet.",
+        "Tu pulso solo se lee mientras hay un entreno abierto en esta app. Marca el ritmo de tu mascota. Nunca se guarda ni se envía.\n\nTus pasos aceleran a tu mascota mientras hay un entreno abierto. Fuera de él se usan para el bono de pasos y para notar entrenos, y solo si los activas.\n\nEsta app no puede usar internet.")
 
     fun style() = s("Gussy Up", "Style", "Estilo")
     fun scenery() = s("Scenery", "Scenery", "Escenario")
@@ -124,16 +127,16 @@ class Words(val lang: Lang) {
     fun thanks() = s("Much obliged", "Thanks!", "¡Gracias!")
     fun healthy() = s("Fit as a fiddle", "All healthy", "Todo bien")
     fun tidy() = s("Already spotless", "Already clean", "Ya está limpio")
-    fun crownHint() = s("Turn crown for menu", "Turn crown for menu", "Gira la corona")
-    fun rideHint() = s("Crown drives the train", "Turn crown to drive", "Gira para avanzar")
+    fun crownHint() = if (phone) s("Swipe up for menu", "Swipe up for menu", "Desliza hacia arriba") else s("Turn crown for menu", "Turn crown for menu", "Gira la corona")
+    fun rideHint() = if (phone) s("Rub to drive the train", "Rub to drive the train", "Frota para avanzar") else s("Crown drives the train", "Turn crown to drive", "Gira para avanzar")
     fun gameHint(g: Games) = when (g) {
-        Games.CATCH -> s("Tilt or crown to dodge", "Tilt or crown to dodge", "Inclina o gira")
+        Games.CATCH -> if (phone) s("Tilt or drag to dodge", "Tilt or drag to dodge", "Inclina o arrastra") else s("Tilt or crown to dodge", "Tilt or crown to dodge", "Inclina o gira")
         Games.ECHO -> s("Catch moths by echo", "Catch moths by echo", "Atrapa polillas")
         Games.RUN -> s("Tap to jump", "Tap to jump", "Toca para saltar")
         Games.SONG -> s("Listen, then repeat", "Listen, then repeat", "Escucha y repite")
         Games.POUNCE -> s("Tap 'em, not the skunk", "Tap it, not the skunk", "Toca, menos al zorrillo")
         Games.BALANCE -> s("Tilt to stay on", "Tilt to stay on", "Inclina, no caigas")
-        Games.FREEZE -> s("Crown to creep. Hawk? Freeze!", "Crown to creep. Hawk? Freeze!", "Gira. ¿Halcón? ¡Quieto!")
+        Games.FREEZE -> if (phone) s("Hold to creep. Hawk? Let go!", "Hold to creep. Hawk? Let go!", "Mantén. ¿Halcón? ¡Suelta!") else s("Crown to creep. Hawk? Freeze!", "Crown to creep. Hawk? Freeze!", "Gira. ¿Halcón? ¡Quieto!")
     }
     fun score(n: Int) = s("$n caught!", "Score $n", "$n puntos")
     fun newBest(n: Int) = s("New best! $n", "New best! $n", "¡Récord! $n")

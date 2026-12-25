@@ -15,6 +15,9 @@ object Bobcat : Animal(Species.BOBCAT, Say("Bobcat", "Bobcat", "Gato Montés"), 
     override val mark = 0x5C3A26
     override val roam = 13f
     override val bite = 25 to 24
+    override val wheels = floatArrayOf(-10f, 8f)
+    override val wheel = 8f
+    override val leg = 0xCB8F55
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val neon = q.path == Path.HYBRID; val coat = rgb(0xCB8F55); val dark = rgb(0x9A6336); val pale = rgb(0xF7E9D2); val spot = if (neon) rgb(0x35E0D0) else rgb(0x613B26); val low = if (!lively) 11f else 0f
@@ -22,7 +25,7 @@ object Bobcat : Animal(Species.BOBCAT, Say("Bobcat", "Bobcat", "Gato Montés"), 
         if (leap > 0) turn(-.3f * leap, -10f, -4f); val j = -leap * 9; val wag = sin(q.t * (if (prowl) 9f else 3f)) * 2
         l(-16f, -21f + low + dip + j, -23f, -24f + low + dip + j + wag, coat, 5f, 4.4f); e(-24f, -24.6f + low + dip + j + wag, 2.6f, 2.6f, INK); mark(-20f, -20f + low + dip + j, 2.6f, 1.4f, pale)
         if (low == 0f) for ((i, x) in listOf(-8f, 10f, -13f, 5f).withIndex()) {
-            val far = i < 2; val c = if (far) dark else coat; val sw = if (st != 0f) sin(st + (if (x > 0) 1.8f else 0f) + (if (far) .8f else 0f)) * 5 else if (leap > 0) (if (x > 0) 8f else -7f) * leap else 0f
+            val far = i < 2; val c = if (far) dark else coat; val sw = if (q.whirl) 0f else if (st != 0f) sin(st + (if (x > 0) 1.8f else 0f) + (if (far) .8f else 0f)) * 5 else if (leap > 0) (if (x > 0) 8f else -7f) * leap else 0f
             l(x, -14f + dip + j, x + sw * .5f, -7f + dip * .4f + j, c, 6.4f, 5f); l(x + sw * .5f, -7f + dip * .4f + j, x + sw, -1.4f + j * .8f, c, 4.8f, 4.2f); e(x + sw + 1.4f, -.8f + j * .8f, 3.6f, 2.1f, if (far) mix(pale, INK, .25f) else pale); if (!far) mark(x + sw * .5f, -8f + dip * .4f + j, 3f, .8f, spot, .9f)
         } else { e(9f, -3f, 8f, 3f, coat); e(15f, -2.4f, 3f, 2f, pale); e(-10f, -6f, 8f, 6f, dark) }
         e(-4f, -19f + low + dip + j, 15.6f, 8.4f, coat); mark(-3f, -12.6f + low + dip + j, 12f, 3f, pale); mark(-6f, -25f + low + dip + j, 9f, 2.4f, WHITE, .2f)

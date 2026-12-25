@@ -16,10 +16,13 @@ object Longhorn : Animal(Species.LONGHORN, Say("Longhorn", "Longhorn", "Longhorn
     override val sideways = false
     override val roam = 3f
     override val bite = -3 to 14
+    override val wheels = floatArrayOf(-8f, 9f)
+    override val wheel = 7f
+    override val leg = 0xB5522B
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val hide = rgb(0xB5522B); val dark = rgb(0x84381D); val cream = rgb(0xF6EAD7); val horn = rgb(0xF3E3BF); val tip = rgb(0x6B4B33); val pink = rgb(0xF2A9A0); val lash = rgb(0x3A1A12)
-        val step = if (q.run) sin(q.t * 20f) * 4 else if (q.act > 0 && q.metro) sin(q.t * 9f) * 4 else 0f; val low = if (!lively) 7f else 0f; val br = sin(q.t * 2f) * .5f; val sway = if (lively) sin(q.t * 3.2f) * 4 else 0f
+        val step = if (q.steps) sin(q.t * 20f) * 4 else if (q.act > 0 && q.metro) sin(q.t * 9f) * 4 else 0f; val low = if (!lively) 7f else 0f; val br = sin(q.t * 2f) * .5f; val sway = if (lively) sin(q.t * 3.2f) * 4 else 0f
         l(13f, -22f + low, 20f + sway * .4f, -12f + low, dark, 2.2f); e(20f + sway * .5f, -9f + low, 2.6f, 3.8f, tip)
         if (low == 0f) for ((x, d) in listOf(-10f to step, -4f to -step, 5f to step, 11f to -step)) { l(x, -9f, x + d * .6f, -2f, if (d == step) hide else dark, 5f); l(x + d * .6f, -4f, x + d * .6f, -2.4f, cream, 4.6f); l(x + d * .6f, -1f, x + d * .6f, 0f, tip, 5f) }
         e(1f, -16f + low, 16.5f, 11f + br, hide); mark(9f, -20f + low, 6.4f, 4.8f, cream); mark(-1f, -7f + low, 11f, 3.4f, cream); mark(13f, -11f + low, 3f, 2.6f, cream); mark(3f, -13f + low, 2f, 1.6f, cream); mark(-10f, -15f + low, 4f, 6f, dark, .5f)

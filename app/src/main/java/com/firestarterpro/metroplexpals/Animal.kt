@@ -41,6 +41,8 @@ object Sfx {
     val clean = listOf(Note(1800, 3200, 55, 15, Wave.NOISE), Note(1047, 1047, 50, 12, Wave.SOFT), Note(1319, 1319, 50, 12, Wave.SOFT), Note(1568, 1568, 55, 12, Wave.SOFT), Note(2093, 2093, 130, 0, Wave.SOFT, .02f))
     val clack = listOf(Note(240, 150, 38, 35, Wave.NOISE), Note(190, 110, 48, 0, Wave.NOISE))
     val jump = listOf(Note(240, 620, 110, 0, Wave.SQUARE), Note(620, 740, 45, 0, Wave.SOFT))
+    val windUp = List(7) { Note(180 + it * 70, 300 + it * 95, 120, 25, Wave.SOFT, .02f) }
+    val zoom = listOf(Note(500, 2600, 170, 0, Wave.SQUARE), Note(2600, 900, 260, 60, Wave.NOISE), Note(900, 2200, 120, 160, Wave.SOFT), Note(1100, 2500, 110, 0, Wave.SOFT))
     val win = listOf(Note(988, 988, 60, 10, Wave.SQUARE), Note(1319, 1319, 140, 0, Wave.SQUARE))
     val lose = listOf(Note(360, 170, 130, 0, Wave.SQUARE, .03f))
     val levelUp = listOf(Note(523, 523, 85, 20, Wave.SQUARE), Note(659, 659, 85, 20, Wave.SQUARE), Note(784, 784, 85, 20, Wave.SQUARE), Note(1047, 1047, 130, 25, Wave.SQUARE), Note(784, 784, 80, 20, Wave.SQUARE), Note(1047, 1047, 300, 0, Wave.SQUARE, .022f))
@@ -66,6 +68,10 @@ abstract class Animal(val species: Species, val name: Say, val knack: Say, val r
     open val roam = 11f
     /** Where food is held, sideways and up from its feet. */
     open val bite = 24 to 17
+    /** Where its legs blur into wheels at full speed, sideways from the middle, with their size and color. None for those that fly. */
+    open val wheels = floatArrayOf(-10f, 8f)
+    open val wheel = 8f
+    open val leg = 0x9A6236
     /** Draws one frame. `lively` is false while it sleeps. */
     abstract fun Brush.draw(q: Pose, lively: Boolean)
 

@@ -16,10 +16,13 @@ object Slider : Animal(Species.SLIDER, Say("Red-Eared Slider", "Red-Eared Slider
     override val pattern = 1
     override val roam = 9f
     override val bite = 24 to 17
+    override val wheels = floatArrayOf(-14f, 7f)
+    override val wheel = 6f
+    override val leg = 0x6FA34D
 
     override fun Brush.draw(q: Pose, lively: Boolean) {
         val shell = rgb(0x5F7038); val dark = rgb(0x39461F); val line = rgb(0xD9C24A); val skin = rgb(0x6FA34D); val stripe = rgb(0xEDE476); val red = rgb(0xE2452F); val under = rgb(0xF0D67A)
-        val tuck = q.trick > 0f; val bask = q.act > 0f; val low = if (!lively || tuck) 4f else 0f; val step = if (q.run) sin(q.t * 16f) * 3 else 0f; val br = sin(q.t * 1.8f) * .4f
+        val tuck = q.trick > 0f; val bask = q.act > 0f; val low = if (!lively || tuck) 4f else 0f; val step = if (q.steps) sin(q.t * 16f) * 3 else 0f; val br = sin(q.t * 1.8f) * .4f
         if (tuck) turn(sin(q.t * 18f) * .16f * q.trick, 0f, -4f)
         val hx = if (tuck) 13f else if (lively) 22f + (if (bask) 2f else 0f) else 18f; val hy = if (tuck) -6f else -15f + low * 1.6f - (if (bask) 5f else 0f) + if (q.chew) sin(q.t * 16f) else 0f
         if (!tuck) {
