@@ -1,7 +1,7 @@
 #!/bin/bash
 # Screenshots of the demo app (debug build, installed beside the real one). Usage: tools/shots.sh <watch serial> <home|games|choices|dash|along>
 # Sends no taps or swipes: the app opens each screen itself. A picture is only taken while the demo app is in front.
-A=/c/Android/Sdk/platform-tools/adb.exe; S="$1"; SET="${2:-home}"; O="preview/watch-$SET"; mkdir -p "$O"; P=com.firestarterpro.metroplexpals; D=/data/local/tmp/pals-$SET
+A=/c/Android/Sdk/platform-tools/adb.exe; S="$1"; SET="${2:-home}"; O="preview/watch-$SET"; mkdir -p "$O"; P=com.firestarterpro.wildellum; D=/data/local/tmp/pals-$SET
 export MSYS_NO_PATHCONV=1; G="grub=80;hype=70;rest=60;commute=45"; C="mkdir -p $D; rm -f $D/*.png; input keyevent KEYCODE_WAKEUP; "
 show() { C+="am start -W -n $P.demo/$P.MainActivity --es demo '$2;$G' --ef hour $3 --ef act $5 --ez auto true --es open '$6' $7 >/dev/null; sleep $4; if dumpsys window | grep mCurrentFocus | grep -q $P.demo; then screencap -p $D/$1.png; else echo 'SKIPPED $1: another screen is in front'; fi; "; }
 if [ "$SET" = home ]; then

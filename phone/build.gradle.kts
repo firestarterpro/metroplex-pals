@@ -8,15 +8,15 @@ val signing = Properties().apply { file(System.getProperty("user.home") + "/.and
 // The website's address is the owner's business, so it stays out of the repo: `pals.site=https://...` in local.properties. Without it the button is not shown.
 val local = Properties().apply { rootProject.file("local.properties").takeIf { it.exists() }?.inputStream()?.use { load(it) } }
 android {
-    namespace = "com.firestarterpro.metroplexpals"
+    namespace = "com.firestarterpro.wildellum"
     compileSdk = 36
     defaultConfig {
         // The same id and signing key as the watch app: Android only lets a phone and watch app talk when both match.
-        applicationId = "com.firestarterpro.metroplexpals"
+        applicationId = "com.firestarterpro.wildellum"
         minSdk = 30
         targetSdk = 36
-        versionCode = 7
-        versionName = "0.6.1"
+        versionCode = 8
+        versionName = "0.7.0"
         buildConfigField("String", "SITE", "\"${local.getProperty("pals.site", "")}\"")
     }
     if (signing.isNotEmpty()) signingConfigs { create("share") { storeFile = file(signing.getProperty("storeFile")); storePassword = signing.getProperty("password"); keyAlias = "pals"; keyPassword = signing.getProperty("password") } }

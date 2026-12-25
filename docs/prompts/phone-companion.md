@@ -1,10 +1,10 @@
-# Prompt: Metroplex Pals phone companion
+# Prompt: Wild Ellum phone companion
 
 Last updated: 2026-12-25. Paste everything below the line into a fresh session opened in this repo.
 
 ---
 
-Build a companion **Android phone app** for Metroplex Pals, the Wear OS pixel pet in this repo. The phone and watch play together in real time. The phone brings the big screen and deeper play. The watch brings what a phone does not have: a crown, a wrist that tilts, buzzes only the player can feel, and a heartbeat.
+Build a companion **Android phone app** for Wild Ellum, the Wear OS pixel pet in this repo. The phone and watch play together in real time. The phone brings the big screen and deeper play. The watch brings what a phone does not have: a crown, a wrist that tilts, buzzes only the player can feel, and a heartbeat.
 
 Read `AGENTS.md`, `docs/DESIGN.md`, `docs/ROADMAP.md` and the newest file in `docs/handoffs/` first. Then work in the order below, and stop at each gate.
 
@@ -56,7 +56,7 @@ Every game needs a way to play without heart rate, and a way to play at a desk.
 
 ## Known facts, from Android's docs on 2026-12-25
 
-- The phone and watch apps must have the **same package name and the same signing key**, or they cannot talk. Here that is `com.firestarterpro.metroplexpals`, plus `.demo` for debug builds. The key is outside the repo.
+- The phone and watch apps must have the **same package name and the same signing key**, or they cannot talk. Here that is `com.firestarterpro.wildellum`, plus `.demo` for debug builds. The key is outside the repo.
 - `DataClient` items hold up to 100 KB. Without `setUrgent()` they can take up to 30 minutes.
 - `MessageClient` does not retry and does not work while the two are apart.
 - Find the other device with `CapabilityClient`. Both sides need a capability name in `res/values/wear.xml`, protected from resource shrinking.

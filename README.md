@@ -1,4 +1,4 @@
-# Metroplex Pals
+# Wild Ellum
 
 A free pixel pet for Wear OS watches and Android phones. Ten Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
 
@@ -91,7 +91,7 @@ Menu names can differ a little between watches. It has only been tried on a Pixe
 
 ## Add a pal
 
-Each animal is one file in [`animals/`](core/src/main/kotlin/com/firestarterpro/metroplexpals/animals): names, voice, egg, game and drawing.
+Each animal is one file in [`animals/`](core/src/main/kotlin/com/firestarterpro/wildellum/animals): names, voice, egg, game and drawing.
 
 1. Add its name to the end of `Species` in `Pet.kt`, with a talent and two favorite foods. Never reorder the list, because saves depend on it.
 2. Copy the closest file in `animals/`, then change the words, sounds and shapes. Pals are drawn from the feet up with simple shapes, so ears, legs and tails can move on their own.
@@ -110,7 +110,7 @@ Needs JDK 17 and Android SDK 36.
 | `shared/` | Sound, touch and the link between the two |
 
 - `./gradlew :core:test` checks the rules, plays every game and draws the art. `python tools/previews.py` turns the art into PNG files.
-- `./gradlew :app:assembleDebug :phone:assembleDebug` makes **Pals Demo** for the watch and the phone. It installs beside the real app, so your own pals are safe.
+- `./gradlew :app:assembleDebug :phone:assembleDebug` makes **Wild Ellum Demo** for the watch and the phone. It installs beside the real app, so your own pals are safe.
 - `./gradlew :app:assembleRelease :phone:assembleRelease` makes the apps to share. Without the signing key they are left unsigned.
 
 What's next is in [the roadmap](docs/ROADMAP.md).

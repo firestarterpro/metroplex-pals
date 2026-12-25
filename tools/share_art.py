@@ -17,7 +17,7 @@ def pals(out):
         for i, c in enumerate(cells): o.paste(c.crop((l, u, r, d)), (i * (r - l), 0))
         o.save(out / f"{t.stem}.png", optimize=True)
         tags = {k: [int(x) for x in v] for k, *v in (row.split() for row in rows)}
-        (out / f"{t.stem}.json").write_text(json.dumps({"id": t.stem, "cw": r - l, "ch": d - u, "n": n, "tags": tags, "feet": [fx - l, fy - u], "note": "drawn by Metroplex Pals tools/share_art.py"}))
+        (out / f"{t.stem}.json").write_text(json.dumps({"id": t.stem, "cw": r - l, "ch": d - u, "n": n, "tags": tags, "feet": [fx - l, fy - u], "note": "drawn by Wild Ellum tools/share_art.py"}))
         print(t.stem, r - l, d - u, n)
 
 def line(m): return " ".join(map(str, [m["id"], m["cw"], m["ch"], *(m.get("feet") or [m["cw"] // 2, m["ch"] - 1])])) + " " + " ".join(f"{k}={','.join(map(str, v))}" for k, v in m["tags"].items() if k != "note")
