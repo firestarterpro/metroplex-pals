@@ -100,13 +100,15 @@ class Engine(val hourAt: (Long) -> Int) {
         if (p.stage == Stage.EGG) { p.last = now; return news }
         if (now - p.last > MAX_AWAY) p.last = now - MAX_AWAY
         while (now - p.last >= STEP) { p.last += STEP; step(p, news) }
-        return news
+        clockOut(p, now, news); return news
     }
+    /** Counts a focus session that is over. It cannot wait for the next step, because starting another or taking the train before then would throw it away. */
+    private fun clockOut(p: Pet, t: Long, news: MutableList<News>) { if (p.clockInUntil !in 1..t) return; p.clockInUntil = 0; p.clockIns++; p.commute = (p.commute + 50).coerceAtMost(100f); add(p, hype = 6f); news += News.CLOCKED_OUT }
 
     private fun step(p: Pet, news: MutableList<News>) {
         val t = p.last; val m = STEP.toFloat()
         val w = weather(p, t); val sleeping = p.asleep || isNight(t)
-        if (p.clockInUntil in 1..t) { p.clockInUntil = 0; p.clockIns++; p.commute = (p.commute + 50).coerceAtMost(100f); add(p, hype = 6f); news += News.CLOCKED_OUT }
+        clockOut(p, t, news)
         val trait = p.species.trait; val hour = hourAt(t); val hot = w == Weather.HEAT && trait != Trait.TOUGH && trait != Trait.HEATPROOF
         val ease = 1f - (p.legacyCount * 0.05f).coerceAtMost(0.2f)
         if (sleeping) add(p, (if (trait == Trait.PROWLER) 0.03f else -0.05f) * m, -0.02f * m, 0.28f * m)

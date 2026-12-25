@@ -58,9 +58,9 @@ Everything is open from the start for now, and every game can be played sitting 
 | --- | --- |
 | Swap Pals | Which pal is out. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
 | Play | Any of the seven games. The pal's own game comes first |
-| Style | Age and look, hats, scenery, time of day, weather. Dressing up never changes a pal's real age or how it grows |
+| Style | Age and look, hats, scenery (watch only), time of day, weather. Dressing up never changes a pal's real age or how it grows |
 | Work out | A workout together. Your pulse and your steps set the speed, and steps fill the boost bar. Taps and the crown fill it too, so it works at a desk. Swipe right to finish. It keeps counting while the screen is off |
-| Settings | Season alerts, workout spotting (watch only), the step bonus, vibration, sound and language. Anything that needs a permission asks when you turn it on |
+| Settings | Season alerts, workout spotting and the step bonus (all three watch only), vibration, sound and language. Anything that needs a permission asks when you turn it on |
 
 ![A boost from start to finish: at full speed, close to a boost, winding up, launching and skidding back in](docs/img/speed.png)
 

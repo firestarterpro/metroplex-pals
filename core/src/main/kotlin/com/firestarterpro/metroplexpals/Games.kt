@@ -9,7 +9,10 @@ import kotlin.math.sqrt
 import kotlin.random.Random
 
 /** One per kind of animal: see `game` in each file in animals/. */
-enum class Games { CATCH, ECHO, RUN, SONG, POUNCE, BALANCE, FREEZE }
+enum class Games { CATCH, ECHO, RUN, SONG, POUNCE, BALANCE, FREEZE;
+    /** True when it matters where you tap. A tap on the wrist has no place on the phone's picture, so it cannot play these. */
+    val aimed get() = this == SONG || this == POUNCE
+}
 
 /** What the player did since the last frame. Tilt and crown are positive to the right; drag and taps are in screen pixels. */
 class Moves { var tilt = 0f; var crown = 0f; var drag: Float? = null; var held = false; val taps = ArrayList<Pair<Float, Float>>(); fun clear() { crown = 0f; drag = null; taps.clear() } }

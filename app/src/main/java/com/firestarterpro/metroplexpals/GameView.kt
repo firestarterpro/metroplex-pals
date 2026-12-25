@@ -336,7 +336,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     private fun join(s: Sense) {
         val f = Phone.felt?.takeIf { it.game == s.game }; crown = f?.crown ?: 0f; taps = f?.taps ?: 0; since = f?.since ?: System.currentTimeMillis(); feltAt = 0; still = Still(); near = 0f; who = s.who; pulse = 0f; lope = 0f; hitAt = 0; friendAt = 0
-        go(Mode.ALONG); say(Pocket(words.lang).play(s.scene), 3200); host.buzz(Buzz.TICK)
+        go(Mode.ALONG); say(Pocket(words.lang).play(s.scene, s.who), 3200); host.buzz(Buzz.TICK)
     }
     private fun leaveAlong() { go(Mode.HOME); crownRest = ms + 1500 }
     private fun tapped() { taps++; stir(.3f) }

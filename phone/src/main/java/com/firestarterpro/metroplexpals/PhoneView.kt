@@ -61,7 +61,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     // ---- the watch's pal ----
     fun guest(r: Report) { guest = r.pet?.also { eng.tick(it, now) }; guestAt = r.at; invalidate() }
     /** The watch has dealt with something that was asked for here. */
-    fun answered(a: Ask, what: Answer) { if (what == Answer.DONE) felt(Yard.Kind.GUEST, a) else say(pocket.answer(what, words)) }
+    fun answered(a: Ask, what: Answer) { if (what == Answer.DONE) felt(Yard.Kind.GUEST, a) else if (a.act != Do.WARM || what != Answer.GOOD) say(pocket.answer(what, words)) } // Extra rubs sent before the news of the hatching came back are nothing to talk about.
 
     // ---- looking after a pal ----
     /** Why nothing is known of a pal on the watch: this app is too old to read it, the watch's app is missing, closed or too old, or there is no watch yet. */
@@ -99,7 +99,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
 
     // ---- games ----
     private fun begin(what: Outing, f: (Int, Int) -> Wide) { sheet = Sheet.NONE; slips.clear(); reins.clear(); letGo(); making = f; makingAt = ms; outing = what; newGame(); redo = { begin(what, f) }; keepScreenOn = true; host.sideways(true); host.motion(true); host.reach(); invalidate() }
-    private fun newGame() { gameId = System.currentTimeMillis(); senseSeq = 0; lastHits = 0; miniHits = 0; newFriend = ""; paused = false; feet = 0f; senseAt = 0; movedAt = ms; lag = Lag(); joined = false; host.wrist.clear() }
+    private fun newGame() { gameId = System.currentTimeMillis(); senseSeq = 0; lastHits = 0; miniHits = 0; newFriend = ""; paused = false; feet = 0f; senseAt = 0; movedAt = ms; begunAt = ms; lag = Lag(); joined = false; host.wrist.clear() }
     private val who get() = barn.pet?.takeIf { it.stage != Stage.EGG } ?: guest?.takeIf { it.stage != Stage.EGG }
     private fun explore(p: Place) = begin(Outing.EXPLORE) { w, h -> Explore(p, who?.species ?: Species.ARMADILLO, store.book, w, h, Random.Default) }
     private fun trail() = begin(Outing.TRAIL) { w, h -> Trail(who?.species ?: Species.MUSTANG, store.book.friends.mapNotNull { Wild.of(it) }, w, h, Random.Default) }
@@ -123,6 +123,9 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     /** Tells the wrist what to feel: ten times a second, and at once when something happens. */
     /** While paused the watch hears one last message, with no heartbeat, and goes back to its own pal. Until it answers, it is only asked every two seconds. */
     private var hushed = false; private var lag = Lag(); private var joined = false
+    /** A watch that is close by but has Pals closed is mentioned once, a few seconds into a game. Its own notice needs a permission that most watches never gave. */
+    private var met = false; private var begunAt = 0L; private var toldAt = 0L
+    private fun invite(live: Boolean): Boolean { if (live) met = true else if (!met && toldAt == 0L && !paused && host.air.near && ms - begunAt > 5000) { toldAt = ms; return true }; return false }
     /** True for an answer that is too old to steer with. */
     fun late(f: Feel) = f.game == gameId && lag.late(f.heard, ms)
     private fun sense(hits: Int, buzz: Buzz, beat: Float = 0f, near: Float = 0f, animal: String = "", score: Int = 0) {
@@ -132,7 +135,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
 
     fun back(): Boolean { when { playing -> finish(false); sheet == Sheet.START -> sheet = Sheet.NONE; sheet != Sheet.NONE -> { sheet = Sheet.NONE }; tab != Tab.RANCH && barn.pet != null -> tab = Tab.RANCH; else -> return false }; invalidate(); return true }
     fun stamp(link: String) { val p = Passport.read(link); if (p == null) { say(pocket.bad); return }; store.pass = p.write(); tab = Tab.MORE; sheet = Sheet.NONE; scroll["MORE"] = 0f; say(pocket.stamped); host.hands.buzz(Buzz.CLACK) }
-    private fun passport() = Passport("phone", (barn.pet?.species ?: Species.ARMADILLO).name.lowercase(), store.book.friends, Games.entries.filter { store.best(it.name) > 0 }.associate { it.name to store.best(it.name) } + listOf("TRAIL", "DASH").filter { store.best(it) > 0 }.associateWith { store.best(it) })
+    private fun passport() = Passport("phone", ((who ?: barn.pet ?: guest)?.species ?: Species.ARMADILLO).name.lowercase(), store.book.friends, Games.entries.filter { store.best(it.name) > 0 }.associate { it.name to store.best(it.name) } + listOf("TRAIL", "DASH").filter { store.best(it) > 0 }.associateWith { store.best(it) })
     /** Debug builds only: opens a screen without any touches, for pictures. */
     fun demoOpen(s: String, pick: String) {
         when (s) { "ranch" -> tab = Tab.RANCH; "watch" -> { tab = Tab.RANCH; sel = Yard.Kind.GUEST }; "go" -> tab = Tab.GO; "book" -> tab = Tab.BOOK; "pals" -> tab = Tab.PALS; "more" -> tab = Tab.MORE; "food" -> { tab = Tab.RANCH; sheet = Sheet.FOOD }; "places" -> { tab = Tab.GO; sheet = Sheet.PLACES }; "entry" -> { tab = Tab.BOOK; entry = pick.ifEmpty { "olinguito" }; sheet = Sheet.ENTRY }
@@ -244,6 +247,8 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     private fun cutPal(p: Px) = cut(p.a, p.w, p.h)
 
     // ---- everything else ----
+    /** Which of the two field book buttons was tapped once. Both replace what was earned, so they take two taps. */
+    private var sure = -1; private var sureUntil = 0L
     private fun more(y0: Float): Float {
         var y = y0; val w = uw - 34; val half = w / 2
         fun head(s: String, icon: String) { kit.icon(icon, 17f, y); kit.text(s, 41f, y + 14, DARK, 10f, max = w - 30); y += 23 }
@@ -257,7 +262,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
         y += 6; head(words.settings(), "all"); fun two(i: Int, label: String, icon: String, note: String = "", run: () -> Unit) { kit.button(17 + i % 2 * half, y + i / 2 * 31, half - 2, 29f, label, icon, note = note) { run(); host.hands.buzz(Buzz.TICK) } }
         two(0, words.lang.label, "help") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang, true); pocket = Pocket(store.lang) }; two(1, words.sound(store.sound), if (store.sound) "sound" else "mute") { store.sound = !store.sound }; two(2, words.buzz(store.buzz), "shake") { store.buzz = !store.buzz }
         two(3, words.light(), if (store.light == Light.NIGHT) "night" else "day", words.light(store.light)) { store.light = Light.entries[(store.light.ordinal + 1) % Light.entries.size] }; two(4, words.sky(), "mist", words.sky(eng.sky)) { eng.sky = Weather.entries.getOrNull(eng.sky?.let { it.ordinal + 1 } ?: 0); store.save() }; two(5, pocket.privacy, "lock") { sheet = Sheet.READS; scroll["sheet"] = 0f }; y += 97
-        head(pocket.tools, "cheats"); kit.button(17f, y, half - 2, 28f, pocket.fill, "journal") { store.fill(true); host.publish() }; kit.button(17 + half, y, half, 28f, pocket.empty, "close") { store.fill(false); host.publish() }; y += 34
+        head(pocket.tools, "cheats"); for ((i, all) in listOf(true, false).withIndex()) { val on = sure == i && ms < sureUntil; kit.button(17 + i * half, y, half - 2 + i * 2, 28f, if (on) pocket.sure else if (all) pocket.fill else pocket.empty, if (all) "journal" else "close", on = on) { if (on) { sure = -1; store.fill(all); host.publish() } else { sure = i; sureUntil = ms + 4000; host.hands.buzz(Buzz.THUD) } } }; y += 34
         kit.text("Metroplex Pals ${BuildConfig.VERSION_NAME}", uw / 2, y + 4, DIM, 7f, 0, pixel = false); return y + 8
     }
 
@@ -301,6 +306,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
         if (g is Explore && ms - movedAt > 180_000) paused = true
         if (keepScreenOn == paused) keepScreenOn = !paused
         if (live) joined = true else if (joined) { joined = false; if (!paused) say(pocket.hush) }
+        if (invite(live)) say(pocket.join, 4500)
         if (!paused) {
             if (auto) g.bot(r) else { val m = hypot(stickDx, stickDy); if (g is Explore) { r.creep = abs(stickDx) < .62f; r.x = if (abs(stickDx) < .16f) 0f else if (stickDx > 0) 1f else -1f } else { val k = if (m < .16f) 0f else 1f / maxOf(1f, m); r.x = stickDx * k; r.y = stickDy * k } }
             r.calm = if (auto) 1f else if (live) wrist.calm else host.still.calm; r.crown += wrist.crown(); if (wrist.tapped()) { movedAt = ms; if (g is Sprint) r.steps += 3f else r.act = true }; r.steps += feet; feet = 0f
@@ -338,13 +344,13 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     private var miniX = 0f; private var miniY = 0f; private var miniU = 9f
     private fun miniFrame(dt: Float) {
         val g = mini ?: return; val n = Scenes.N; if (o.w != n || o.h != n) o = Px(n, n); miniU = maxOf(1f, Math.floor(width * .97 / n).toFloat()); miniX = (width - n * miniU) / 2; miniY = (top + 46) * kit.k; val wrist = host.wrist; val p = g.p
-        moves.tilt = -(if (wrist.live && host.lying) wrist.tilt else host.tilt); moves.crown += wrist.crown() * CROWN; if (wrist.tapped()) moves.taps += 57f to 57f; if (auto) g.bot(moves); g.frame(dt, moves)
+        moves.tilt = -(if (wrist.live && host.lying) wrist.tilt else host.tilt); moves.crown += wrist.crown() * CROWN; if (wrist.tapped() && !game.aimed) moves.taps += 57f to 57f; invite(wrist.live); if (auto) g.bot(moves); g.frame(dt, moves)
         if (p.zone == Zone.RANCH) Scenes.ranch(o, ms % 3_600_000 / 1000f, hour, eng.weather(p, now)) else Scenes.metro(o, ms % 3_600_000 / 1000f, hour, eng.weather(p, now)); g.draw(o, critters, ms % 3_600_000 / 1000f)
         kit.frame("ui-cover", miniX / kit.k - 5, miniY / kit.k - 5, n * miniU / kit.k + 10, n * miniU / kit.k + 10); show(miniX, miniY, miniU)
-        for (b in g.buzzes.takeLast(1)) { host.hands.buzz(b); miniHits++; miniBuzz = b }; g.buzzes.clear(); g.sounds.lastOrNull()?.let { host.hands.sing(it) }; g.sounds.clear(); sense(miniHits, miniBuzz, score = g.score)
+        for (b in g.buzzes.takeLast(1)) { host.hands.buzz(b); miniHits++; miniBuzz = b }; g.buzzes.clear(); g.sounds.lastOrNull()?.let { host.hands.sing(it) }; g.sounds.clear(); sense(miniHits, miniBuzz, animal = game.name, score = g.score)
         for (q in g.pops) kit.text(q.text, (miniX + q.x * miniU) / kit.k, (miniY + q.y * miniU) / kit.k, if (q.good) 0xFF7CFF6B.toInt() else 0xFFFF6A5A.toInt(), 10f, 0, edge = DARK)
         kit.frame("ui-sign", 8f, top + 8, uw - 46, 28f); kit.text(words.game(game), 20f, top + 25.5f, CREAM, 10f, max = uw - 110); kit.text("${g.score}", uw - 50, top + 25.5f, GOLD, 10f, 1); kit.button(uw - 34, top + 9, 26f, 26f, "", "close") { finish(false) }
-        val y = (miniY + n * miniU) / kit.k + 12; kit.bar(12f, y, uw - 24, 1 - g.time / g.length, Scenes.RAIL); kit.para(words.gameHint(game), 20f, y + 22, uw - 40, CREAM, 10f, true); kit.frame("ui-slot", 12f, y + 42, uw - 24, (low - y - 52).coerceAtLeast(20f)); kit.icon("walk", uw / 2 - 14, (y + 42 + low - 10) / 2 - 14, 28f)
+        val y = (miniY + n * miniU) / kit.k + 12; kit.bar(12f, y, uw - 24, 1 - g.time / g.length, Scenes.RAIL); kit.para(if (!met && toldAt > 0 && ms - toldAt < 4500) pocket.join else words.gameHint(game), 20f, y + 22, uw - 40, CREAM, 10f, true); kit.frame("ui-slot", 12f, y + 42, uw - 24, (low - y - 52).coerceAtLeast(20f)); kit.icon("walk", uw / 2 - 14, (y + 42 + low - 10) / 2 - 14, 28f)
         if (g.warmup > 0f) { val s = if (g.warmup > .22f) words.ready() else words.go(); kit.text(s, uw / 2, (miniY + n * miniU / 2) / kit.k, CREAM, 20f, 0, edge = DARK) }
         if (g.over) finish()
     }
