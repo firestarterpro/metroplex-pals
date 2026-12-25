@@ -516,9 +516,9 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
         words(c, p, t)
-        // One booking at a time, or every interruption would leave one more loop running. Fast scenes count the drawing time in; calm ones rest after it, to save the battery.
+        // One booking at a time, or every interruption would leave one more loop running. Fast scenes count the drawing time in, and book a little early to catch every second screen refresh: 30 a second. Calm ones rest after drawing, to save the battery.
         val quick = mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f || mode == Mode.WORKOUT && dash.whirl || mode == Mode.ALONG && sense?.scene != Outing.EXPLORE
-        removeCallbacks(nextFrame); if (running) postDelayed(nextFrame, if (quick) (33 - (ms - m)).coerceAtLeast(1) else if (mode == Mode.WORKOUT || mode == Mode.ALONG) 33 else 70)
+        removeCallbacks(nextFrame); if (running) postDelayed(nextFrame, if (quick) (28 - (ms - m)).coerceAtLeast(1) else if (mode == Mode.WORKOUT || mode == Mode.ALONG) 33 else 70)
     }
 
     private fun resBmp(name: String): Bitmap? {
