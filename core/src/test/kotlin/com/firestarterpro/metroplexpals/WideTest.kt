@@ -23,6 +23,9 @@ class WideTest {
         for ((i, p) in Wild.places.withIndex()) { val book = Book(); val g = Explore(p, Species.entries[i], book, 303, 135, Random(i)); val r = Reins(); var t = 0f; while (t < 240 && g.beasts.any { !it.known }) { g.bot(r); g.frame(.033f, r); t += .033f }
             println("EXPLORE ${p.name}: ${book.friends.size} of ${g.beasts.size} in ${t.toInt()} s"); assertTrue(p.name, book.friends.size >= g.beasts.size - 1); assertEquals(book.friends.toSet(), g.joined.map { it.id }.toSet()) }
     }
+    @Test fun `the pal never stands behind the thumb pad or the buttons`() {
+        val g = Explore(Wild.places.first(), Species.BAT, Book(), 303, 135, Random(1)); val r = Reins(); for (i in 0 until 1600) { r.x = if (i < 60) 0f else if (i < 200) -1f else if (i < 1200) 1f else -1f; g.frame(.033f, r); assertTrue("$i ${g.across}", g.across in .29f..(.72f)) }
+    }
     @Test fun `running at everything makes no friends, and standing still never upsets anyone`() {
         for (p in Wild.places) { val book = Book(); val g = Explore(p, Species.MUSTANG, book, 303, 135, Random(4)); val r = Reins(); for (i in 0 until 2400) { r.x = if (i / 600 % 2 == 0) 1f else -1f; r.calm = 0f; g.frame(.033f, r) }; assertTrue(p.name, book.friends.isEmpty())
             for (at in 0..5) { val s = Explore(p, Species.ARMADILLO, Book(), 303, 135, Random(at)); val q = Reins(); for (i in 0 until at * 60) { q.x = 1f; q.creep = true; s.frame(.033f, q) }; for (b in s.beasts) { b.wary = 0f; b.act = Explore.Act.CALM }; q.x = 0f; q.creep = false; for (i in 0 until 900) { s.frame(.033f, q); assertTrue(s.beasts.none { it.act == Explore.Act.WARN || it.act == Explore.Act.AWAY }) } } }

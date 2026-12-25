@@ -26,7 +26,7 @@ class Explore(val place: Place, val pal: Species, val book: Book, w: Int, h: Int
     val covers: List<Float>; val leaves: List<ClosedFloatingPointRange<Float>>; private val trees: List<Pair<Float, String>>; private val props: List<Pair<Float, String>>
     val beasts = ArrayList<Beast>()
     var x = 60f; private set
-    private var left = false; private var go = 0f; private var cam = 0f; private var hop = 0f; private var hopV = 0f; private var shove = 0f
+    private var left = false; private var go = 0f; private var cam = aim(); private var hop = 0f; private var hopV = 0f; private var shove = 0f
     private var scent = 0f; private var sniffed = 0f; private var called = 0f
     /** Who moved to the ranch on this walk, newest last. */
     val joined = ArrayList<Wild>()
@@ -67,8 +67,13 @@ class Explore(val place: Place, val pal: Species, val book: Book, w: Int, h: Int
         if (r.act && sniffed <= 0f) { scent = 6f; sniffed = 1.5f; buzz(Buzz.SOFT); if (beasts.none { !it.known }) says += Say("Nobody new 'round here", "Nobody new here", "Nadie nuevo por aquí") }
         if (r.call && called <= 0f) { called = 2f; sounds += Animals.of(pal).voice; for (b in beasts) if (far(b) < 150 && b.act == Act.CALM) if (b.known) { b.right = x > b.x; if (b.up == 0f && !b.wet || b.w.spot == Spot.AIR) b.goal = x } else if (pal.trait != Trait.SONGBIRD) b.wary = min(1f, b.wary + .3f) else b.wary = 0f }
         for (b in beasts) mind(b, dt, r)
-        val to = (x - w * .42f + (if (left) -22 else 22)).coerceIn(0f, len - w); cam += (to - cam) * min(1f, dt * 3.5f)
+        cam += (aim() - cam) * min(1f, dt * 3.5f)
     }
+
+    /** Where the picture should start. It goes a little past both ends of the forest, so the pal never stands behind the thumb pad or the buttons. */
+    private fun aim() = (x - w * .42f + (if (left) -22 else 22)).coerceIn(-w * .26f, len - w * .74f)
+    /** How far across the screen the pal stands, from 0 to 1. */
+    val across get() = (x - cam) / w
 
     private fun mind(b: Beast, dt: Float, r: Reins) {
         val d = far(b); val side = sign(x - b.x); b.turn -= dt; b.left -= dt
@@ -103,11 +108,13 @@ class Explore(val place: Place, val pal: Species, val book: Book, w: Int, h: Int
     override fun draw(o: Px, c: Critters, art: Art, hour: Float) {
         val g = h - 20; val d = Scenes.dark(hour); val pic = place.realm; land(o, art, pic, cam, g, hour)
         fun sx(v: Float) = v - cam
+        // The picture can start left of the forest, and a pattern must not count below 0.
+        val at = (cam + 3000).toInt()
         for ((px, k) in props) if (sx(px) in -60f..w + 60f) art.strip(k)?.let { if (k == "city-lamp" && d > .3f) glow(o, sx(px) - 8, g - 84f, 26, rgb(0xFFE3A0), .4f); o.stand(it, it.frame("idle", time * 3 + px), sx(px), g + 2, tint = rgb(0x241B4E), k = .18f) }
         for ((px, k) in trees) if (sx(px) in -60f..w + 60f) art.strip(k)?.let { o.stand(it, 0, sx(px), g + 3) }
         val soil = rgb(0x3A2438); val grass = mix(rgb(0x4E9A57), rgb(0x1F4A4A), d * .7f)
-        for (y in g until h) for (i in 0 until w) { val q = (i + cam.toInt()) * 7 + y * 13; o.a[y * w + i] = if (y < g + 3) grass else if (q % 31 == 0) mix(soil, WHITE, .16f) else mix(soil, INK, (y - g) / 40f) }
-        for (i in 0 until w step 3) { val q = (i + cam.toInt()) / 3 * 7919 % 7; if (q < 3) o.rect(i - cam.toInt() % 3, g - q, 1, q + 1, mix(grass, WHITE, .12f)) }
+        for (y in g until h) for (i in 0 until w) { val q = (i + at) * 7 + y * 13; o.a[y * w + i] = if (y < g + 3) grass else if (q % 31 == 0) mix(soil, WHITE, .16f) else mix(soil, INK, (y - g) / 40f) }
+        for (i in 0 until w step 3) { val q = (i + at) / 3 * 7919 % 7; if (q < 3) o.rect(i - at % 3, g - q, 1, q + 1, mix(grass, WHITE, .12f)) }
         for (l in leaves) for (i in 0..((l.endInclusive - l.start) / 3).toInt()) { val a = sx(l.start + i * 3); val q = (i * 37 + l.start.toInt()) % 5; o.rect(a.toInt(), g - 1 + q % 3, 3, 2, rgb(intArrayOf(0xC98F3C, 0xA9603A, 0xD9B35A, 0x8E5A32, 0xB8762E)[q])) }
         for (b in beasts) if (b.wet) pool(o, sx(b.den), g + 4, b, d)
         val f = focus

@@ -192,7 +192,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
         val acts = listOf<Triple<String, String, () -> Unit>>(Triple(words.feed(z), "icon_taco") { sheet = Sheet.FOOD }, Triple(words.clean(z), "icon_sparkling_broom") { ask(Do.CLEAN) }, if (awake) Triple(words.sleep(z), "icon_sleep_moon") { ask(Do.SLEEP) } else Triple(words.wake(), "icon_wakeup_sun") { ask(Do.WAKE) }, Triple(words.focus(z), "icon_laptop") { ask(Do.FOCUS, if (eng.clockedIn(p, now)) "OFF" else "ON") },
             Triple(words.discipline(z), "icon_megaphone") { ask(Do.MANNERS) }, Triple(words.health(z), "icon_health_heart") { ask(Do.CURE) }, Triple(words.ride(z.other), "icon_commuter_train") { ask(Do.RIDE, z.other.name) }, Triple(words.style(), "acc_explorer_hat") { tab = Tab.PALS; scroll["PALS"] = 0f })
         for ((i, a) in acts.withIndex()) kit.button(16 + i % 4 * cw, y + 57 + i / 4 * 47, cw - 2, 45f, a.first, res = a.second, run = a.third)
-        if (sel == Yard.Kind.GUEST) kit.text(pocket.seen(now - guestAt), uw / 2, y + 156.5f, DIM, 7.4f, 0, uw - 40, false)
+        if (sel == Yard.Kind.GUEST) kit.text(pocket.seen(host.since(guestAt, now)), uw / 2, y + 156.5f, DIM, 7.4f, 0, uw - 40, false)
     }
     private var tapX = 0f; private var tapY = 0f
     private fun touchYard(x: Float, y: Float) { val a = yard.at(x, y) ?: return; when (a.kind) { Yard.Kind.WILD -> { a.joy = 1.4f; host.hands.buzz(Buzz.SOFT); Wild.of(a.id)?.let { say(it.name) } }
@@ -246,7 +246,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
         if (BuildConfig.SITE.isNotEmpty()) { kit.button(17f, y, w, 28f, pocket.site, "map") { host.openSite(passport().write()) }; y += 31 }
         val got = Passport.read(store.pass); y += kit.para(if (got == null) pocket.noStamp else pocket.stamp(got), 20f, y + 2, w - 6, DARK, 8f) + 5
         if (got != null) { val ids = got.known.filter { Wild.of(it) != null }.take(12); val s = w / 6; for ((i, a) in ids.withIndex()) { val x = 17 + i % 6 * s; val yy = y + i / 6 * 30; kit.frame("ui-page", x, yy, s - 2, 28f); kit.beast(a)?.let { kit.fit(it, x + 3, yy + 3, s - 8, 20f) } }; y += (ids.size + 5) / 6 * 30 + 4 }
-        y += 6; head(pocket.link, "controls"); y += kit.para(host.report?.let { r -> (r.pet?.let { words.species(it.species) + " · " } ?: "") + pocket.seen(now - r.at) } ?: pocket.alone, 20f, y, w - 6, DIM, 7.8f) + 5
+        y += 6; head(pocket.link, "controls"); y += kit.para(host.report?.let { r -> (r.pet?.let { words.species(it.species) + " · " } ?: "") + pocket.seen(host.since(r.at, now)) } ?: pocket.alone, 20f, y, w - 6, DIM, 7.8f) + 5
         val t = host.test; kit.button(17f, y, w, 28f, if (t != null) "${pocket.testing} ${t.progress}%" else pocket.test, "sniff") { result = ""; host.testLink { result = it.ifEmpty { pocket.alone }; invalidate() } }; y += 31; if (result.isNotEmpty()) y += kit.para(result, 20f, y, w - 6, DARK, 7.8f) + 5
         y += 6; head(words.settings(), "all"); fun two(i: Int, label: String, icon: String, note: String = "", run: () -> Unit) { kit.button(17 + i % 2 * half, y + i / 2 * 31, half - 2, 29f, label, icon, note = note) { run(); host.hands.buzz(Buzz.TICK) } }
         two(0, words.lang.label, "help") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang, true); pocket = Pocket(store.lang) }; two(1, words.sound(store.sound), if (store.sound) "sound" else "mute") { store.sound = !store.sound }; two(2, words.buzz(store.buzz), "shake") { store.buzz = !store.buzz }
@@ -273,7 +273,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
                     if (s >= 1 && a.fact.isNotEmpty()) y += kit.para(a.fact, x + 2, y, w - 4, DARK, 8.8f) + 6; if (s >= 2) for ((i, m) in a.more.withIndex()) if (s >= 3 || i == 0) y += kit.para("• $m", x + 2, y, w - 4, DARK, 8.2f) + 4; if (s >= 3 && a.cite.isNotEmpty()) y += kit.para(a.cite, x + 2, y + 3, w - 4, DIM, 6.6f) + 8
                     val to = place ?: Wild.places[3]; kit.button(x, y + 2, w, 30f, "${pocket.explore}: ${to.name}", "walk") { explore(to) }; y + 34 } }
             Sheet.READS -> tallBoard(pocket.privacy) { y -> y + kit.para(pocket.reads(), x + 2, y, w - 4, DARK, 8.6f) }
-            Sheet.DONE -> { val rows = doneLines.take(9); val h = 118f + rows.size * 14 + if (doneIds.isEmpty()) 0f else 44f; var y = board(h, words.go()); if (doneIds.isNotEmpty()) { val l = doneIds.take(6); val cw = w / l.size; for ((i, a) in l.withIndex()) kit.beast(a)?.let { kit.fit(it, x + i * cw + 1, y, cw - 2, 38f) }; y += 44 }; for (l in rows) { kit.text(l, uw / 2, y + 9, DARK, 9f, 0, w - 6, false); y += 14 }; y += 6
+            Sheet.DONE -> { val rows = doneLines.take(9); val h = 118f + rows.size * 14 + if (doneIds.isEmpty()) 0f else 44f; var y = board(h, pocket.back); if (doneIds.isNotEmpty()) { val l = doneIds.take(6); val cw = w / l.size; for ((i, a) in l.withIndex()) kit.beast(a)?.let { kit.fit(it, x + i * cw + 1, y, cw - 2, 38f) }; y += 44 }; for (l in rows) { kit.text(l, uw / 2, y + 9, DARK, 9f, 0, w - 6, false); y += 14 }; y += 6
                 kit.button(x, y, w / 2 - 2, 32f, pocket.again, "endless") { sheet = Sheet.NONE; redo() }; kit.button(x + w / 2, y, w / 2, 32f, pocket.home, "den") { sheet = Sheet.NONE; tab = Tab.RANCH } }
             Sheet.NONE -> {}
         }
