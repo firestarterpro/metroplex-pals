@@ -81,3 +81,16 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **Trail Drive** gets quicker as it goes. A person who pays attention brings home 9 of 10 or more in simulated drives, riding without the rope about 6, and doing nothing 2.
 - **The phone's own steps** drive Downtown Dash through the motion sensor, so no permission is needed.
 - **Backups:** request ids hold the time, so a phone app restored from a backup never reuses one that was already answered.
+
+## Version 0.8.0: one pal everywhere
+**Why:** the owner wants the same animal on the watch, the phone and the website. Picking one anywhere changes it everywhere, and each device offers this when it first starts.
+
+- **Online is a choice.** The owner dropped "always offline" as a rule and asked for an online mode the player turns on. Without it, both apps work as before and send nothing over the internet.
+- **The newest choice wins.** Every device keeps the newest choice it knows of and when it was made, so it does not matter in which order they meet or how long one was away. A choice never goes stale, unlike a request to feed or play.
+- **The phone stands in the middle.** It talks to the watch over Android's link and to the website over the internet. The watch keeps working alone and never uses the internet.
+- **With a watch, the watch's pal is the shared one,** with one hunger and one mood. The phone's own pals rest meanwhile: time stands still for them, and they come back when syncing stops. Games on the phone cheer up the watch's pal.
+- **The website remembers three things** under a random code of twelve letters and digits: which pal, when, and nothing else. Whoever has the code can change the pal and do no other harm. A code nobody uses is forgotten after 180 days.
+- **A code that arrives in a link always asks first,** in the app and on the website.
+- **A pal picked on the website is grown up,** because that is how the website draws it. One that is already waiting on the watch comes back as it was.
+- **How quick it is:** the website and the open phone app ask every 10 to 20 seconds. With the phone app closed, a pick on the watch still reaches the website. A pick on the website reaches the watch when the phone app is opened or the watch next reports, because there are no push messages.
+- **A phone whose clock is set ahead by hand** wins until the real time catches up. Phones set their own clocks, so this is left alone.

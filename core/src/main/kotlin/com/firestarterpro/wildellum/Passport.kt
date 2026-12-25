@@ -1,7 +1,7 @@
 package com.firestarterpro.wildellum
 
 /**
- * A short code that carries what you have done between this app and the website. This app cannot use the internet, so the code travels in a link you open or by copy and paste.
+ * A short code that carries what you have done between this app and the website. The code travels in a link you open or by copy and paste, so it works without the internet.
  * The website's passport.js writes the same text. It holds game progress only.
  */
 data class Passport(val from: String, val hero: String, val known: List<String>, val best: Map<String, Int> = emptyMap()) {

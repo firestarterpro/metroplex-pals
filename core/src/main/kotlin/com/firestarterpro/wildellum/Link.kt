@@ -22,14 +22,16 @@ object Wire {
 object Paths { const val REPORT = "/pals/report"; const val ASKS = "/pals/asks"; const val FEEL = "/pals/feel"; const val SENSE = "/pals/sense"; const val PING = "/pals/ping"; const val PONG = "/pals/pong" }
 
 /** The watch's word on its pals. `seq` only goes up, so an old copy that turns up late is ignored. It comes from the clock, not from counting, so a watch app that was removed and put back is still heard. */
-class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Species>, val done: Map<String, Answer>) {
-    fun write() = Wire.write("seq" to seq, "at" to at, "pet" to pet?.let { Save.write(it) }, "parked" to parked.joinToString(","), "done" to done.entries.joinToString(",") { "${it.key}:${it.value}" })
+class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Species>, val done: Map<String, Answer>, val pickAt: Long = 0) {
+    fun write() = Wire.write("seq" to seq, "at" to at, "pet" to pet?.let { Save.write(it) }, "parked" to parked.joinToString(","), "done" to done.entries.joinToString(",") { "${it.key}:${it.value}" }, "pick" to pickAt)
+    /** The watch's choice of animal, or null when no pal is out there. */
+    val choice get() = pet?.let { Choice.of(it.species, pickAt) }
     companion object {
         /** What the phone may know. Workout totals are left out: the phone has no use for them, so they stay on the watch. */
-        fun of(b: Barn, seq: Long, now: Long) = Report(seq, now, b.pet?.copy(workouts = 0, workoutMin = 0), b.parked.keys.toList(), b.done.entries.toList().takeLast(300).associate { it.key to it.value.second })
+        fun of(b: Barn, seq: Long, now: Long) = Report(seq, now, b.pet?.copy(workouts = 0, workoutMin = 0), b.parked.keys.toList(), b.done.entries.toList().takeLast(300).associate { it.key to it.value.second }, b.pickAt)
         fun read(s: String?): Report? { val m = Wire.read(s) ?: return null
             return Report(m["seq"]?.toLongOrNull() ?: return null, m["at"]?.toLongOrNull() ?: 0, Save.read(m["pet"]), names(m["parked"]).mapNotNull { n -> Species.entries.find { it.name == n } },
-                names(m["done"]).mapNotNull { e -> Answer.entries.find { it.name == e.substringAfter(':') }?.let { e.substringBefore(':') to it } }.toMap()) }
+                names(m["done"]).mapNotNull { e -> Answer.entries.find { it.name == e.substringAfter(':') }?.let { e.substringBefore(':') to it } }.toMap(), m["pick"]?.toLongOrNull() ?: 0) }
         internal fun names(s: String?) = s.orEmpty().split(",").filter { it.isNotEmpty() }
     }
 }
@@ -41,16 +43,18 @@ class Outbox(private val me: String, text: String? = null) {
     /** The time is part of the id, so a phone app restored from a backup never reuses one the watch has already answered. Past a hundred, the oldest pat goes first. */
     fun add(act: Do, arg: String, now: Long): Ask { if (waiting.size >= 100) waiting.remove(waiting.firstOrNull { it.act == Do.PET } ?: waiting[0]); return Ask("$me.$now-${next++}", act, arg, now).also { waiting += it } }
     /** What to publish, and what to keep on the phone. */
-    fun write(friends: List<String> = emptyList()) = Wire.write("next" to next, "friends" to friends.joinToString(","), "asks" to waiting.joinToString(",") { "${it.id}|${it.act}|${it.arg}|${it.at}" })
+    fun write(friends: List<String> = emptyList(), sync: Boolean = false) = Wire.write("next" to next, "friends" to friends.joinToString(","), "sync" to if (sync) 1 else null, "asks" to waiting.joinToString(",") { "${it.id}|${it.act}|${it.arg}|${it.at}" })
     /** Takes the answers out of a report. Null when the report is old news. */
     fun hear(r: Report): List<Pair<Ask, Answer>>? {
         if (r.seq <= seen) return null
         seen = r.seq; val got = waiting.mapNotNull { a -> r.done[a.id]?.let { a to it } }; waiting -= got.map { it.first }.toSet(); return got
     }
-    /** Lets go of requests that are too old to count, and says which. The watch would turn them down too. */
-    fun drop(now: Long): List<Ask> { val old = waiting.filter { now - it.at > Care.STALE }; waiting -= old.toSet(); return old }
+    /** Lets go of requests that are too old to count, and says which. The watch would turn them down too. A choice of pal never gets too old. */
+    fun drop(now: Long): List<Ask> { val old = waiting.filter { it.act != Do.SWAP && now - it.at > Care.STALE }; waiting -= old.toSet(); return old }
     companion object { fun list(s: String?) = Report.names(s).mapNotNull { e -> val p = e.split("|"); if (p.size != 4) null else Do.entries.find { it.name == p[1] }?.let { Ask(p[0], it, p[2], p[3].toLongOrNull() ?: 0) } }
         fun read(s: String?) = list(Wire.read(s)?.get("asks"))
+        /** True once the player has said on the phone that all devices share one pal. */
+        fun sync(s: String?) = Wire.read(s)?.get("sync") == "1"
         /** The wild animals that live on the phone's ranch, so they can visit the watch's too. */
         fun friends(s: String?) = Report.names(Wire.read(s)?.get("friends")).filter { Wild.of(it) != null } }
 }

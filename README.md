@@ -13,7 +13,8 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 - **Holiday scenery is up to you:** evenings in season, all day, never, or one favorite season for good. An alert can tell you when each season starts.
 - **Work out together, cartoon style.** Once your pulse passes about 100, or you walk briskly, your pal's legs blur into wheels and the world smears past. Every step fills a boost, and a full one sends your pal rocketing off the screen. The watch can offer to start when it notices you exercising.
 - **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
-- **No ads, no account, no internet permission**, on either app. Your pals are saved on your own watch and phone. Your heart rate is read only while a workout is open on the watch. It is never saved and never leaves the watch.
+- **One pal everywhere, if you want it.** Say yes on the phone and your watch, your phone and the website game share one pal: pick one anywhere and it changes on all of them.
+- **Offline unless you turn sync on.** No ads and no account. Your pals are saved on your own watch and phone. Only the phone app can use the internet, and only for syncing: it tells the website which pal you picked and when, under a random code, and nothing about you. Your heart rate is read only while a workout is open on the watch. It is never saved and never leaves the watch.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
 
 ## The pals

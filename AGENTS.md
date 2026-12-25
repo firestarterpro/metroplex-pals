@@ -5,7 +5,9 @@ Agent rules: follow [firestarterpro/stacks-attacks `AGENTS.md`](https://github.c
 
 ## This repo
 - Purpose: a free pixel pet for Wear OS watches and Android phones that lives between a Texas ranch and a Dallas the jungle has grown through. Made to be given away. A browser game in another, private repo shares its animals and city; never name that repo's address or copy its private notes here.
-- This repo is public. No private code, keys, device addresses or personal details in files, pictures or commits, and no `INTERNET` permission. Commit with the GitHub no-reply address.
+- This repo is public. No private code, keys, device addresses or personal details in files, pictures or commits. Commit with the GitHub no-reply address.
+- **Offline unless the player turns sync on** (owner, 2026-12-25; before that, neither app could use the internet). Only the phone app has the `INTERNET` permission, and only `Site` in `core/.../Together.kt` uses it: the pal's name and when it was picked, under a random code. Nothing is sent before the player says yes. The watch app has no such permission. Sending anything else needs the owner's yes and a change to both privacy texts.
+- **One pal everywhere:** the newest choice wins, on every device. The rules are in `Together.kt` here and `together.js` in the website's repo. Change both together.
 - Never use the word "Tamagotchi" (a Bandai trademark), StarCraft names or real transit logos in the app or its listing.
 - It must stay fun sitting down. Steps are only ever a bonus.
 - Plain Android views and Kotlin, no UI libraries. `core/` has no Android classes at all, so it is tested and previewed on the PC. `app/` (watch), `phone/` and `shared/` (sound, touch, link) may use them. New rules, games and drawing go in `core/`.

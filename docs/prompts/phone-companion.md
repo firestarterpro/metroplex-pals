@@ -48,7 +48,7 @@ Every game needs a way to play without heart rate, and a way to play at a desk.
 ## Rules
 
 - Everything in `AGENTS.md`. Above all: public repo, no private details, no trademarks, and fun sitting down.
-- **No internet permission** in either app. Check the merged manifests after adding Google's library, and tell me if it adds one.
+- **No internet permission** in either app. (Changed in 0.8.0: the phone app has it for syncing, which is off until the player turns it on.) Check the merged manifests after adding Google's library, and tell me if it adds one.
 - **Heart rate:** ask for it only when a game needs it. Send only the current beats per minute, only while that game is open. Never save, log or chart it. A high heart rate is never required or rewarded more than a calm one. Update `Words.privacy()`, because the watch currently promises that heart rate is never sent anywhere.
 - Keep the look: the same pixel art, drawn by the same code, in Texas, English and Spanish. Keep every choice the watch has: scenery, hats, ages, any pal, any game.
 - Free only. No Play Store listing, fees, accounts, ads or GitHub Actions.

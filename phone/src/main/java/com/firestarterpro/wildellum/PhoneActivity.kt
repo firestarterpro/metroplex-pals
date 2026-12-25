@@ -31,15 +31,23 @@ class PhoneStore(ctx: Context) {
     val engine = Engine { Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).hour }.also { it.sky = Weather.entries.find { w -> w.name == sp.getString("sky", null) } }
     /** Set for made-up pals in demos, so they are never saved. */
     var frozen = false
-    val barn = Barn(Save.read(sp.getString("pet", null)), Species.entries.mapNotNull { k -> Save.read(sp.getString("park_$k", null))?.let { k to it } }.toMap(LinkedHashMap()), sp.getString("legacy", "") ?: "")
+    val barn = Barn(Save.read(sp.getString("pet", null)), Species.entries.mapNotNull { k -> Save.read(sp.getString("park_$k", null))?.let { k to it } }.toMap(LinkedHashMap()), sp.getString("legacy", "") ?: "").also { it.pickAt = sp.getLong("pickAt", 0) }
     var book = Book(sp.getString("book", null)); private set
     fun fill(all: Boolean) { book = Book(if (all) Wild.all.joinToString(",") { "${it.id}:3" } else null); save() }
-    fun save() { if (frozen) return; val e = sp.edit(); barn.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) barn.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k"); e.putString("legacy", barn.legacy).putString("book", book.write()).putString("sky", engine.sky?.name).apply() }
+    fun save() { if (frozen) return; val e = sp.edit(); barn.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) barn.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k"); e.putString("legacy", barn.legacy).putLong("pickAt", barn.pickAt).putString("book", book.write()).putString("sky", engine.sky?.name).apply() }
     /** This phone's own name in its requests, made up once. */
     private val me: String get() = sp.getString("me", null) ?: Random.nextInt(0x1000, 0xFFFF).toString(16).also { sp.edit().putString("me", it).apply() }
     val outbox = Outbox(me, sp.getString("outbox", null)); fun saveOutbox() = sp.edit().putString("outbox", outbox.write()).apply()
     var report: String? get() = sp.getString("report", null); set(v) = sp.edit().putString("report", v).apply()
     var pass: String? get() = sp.getString("pass", null); set(v) = sp.edit().putString("pass", v).apply()
+    // One pal on every device: whether the player wants it, the code shared with the website, the newest choice anywhere, and this phone's own pal while it rests.
+    /** True once the pop-up has been shown. It comes by itself only the first time. */
+    var askedSync: Boolean get() = sp.getBoolean("askedSync", false); set(v) { if (!frozen) sp.edit().putBoolean("askedSync", v).apply() }
+    var synced: Boolean get() = sp.getBoolean("synced", false); set(v) { if (!frozen) sp.edit().putBoolean("synced", v).apply() }
+    var code: String? get() = sp.getString("code", null); set(v) { if (!frozen) sp.edit().putString("code", v).apply() }
+    var webbed: Boolean get() = sp.getBoolean("webbed", false); set(v) { if (!frozen) sp.edit().putBoolean("webbed", v).apply() }
+    var choice: Choice? get() = sp.getString("choice", null)?.split("|")?.let { Choice(it[0], it.getOrNull(1)?.toLongOrNull() ?: 0) }; set(v) { if (!frozen) sp.edit().putString("choice", v?.let { "${it.who}|${it.at}" }).apply() }
+    var resting: Species? get() = Species.entries.find { it.name == sp.getString("resting", null) }; set(v) { if (!frozen) sp.edit().putString("resting", v?.name).apply() }
     fun best(k: String) = sp.getInt("best_$k", 0)
     fun recordBest(k: String, n: Int): Boolean { if (n <= best(k)) return false; if (!frozen) sp.edit().putInt("best_$k", n).apply(); return true }
     var sound: Boolean get() = sp.getBoolean("sound", true); set(v) = sp.edit().putBoolean("sound", v).apply()
@@ -51,25 +59,25 @@ class PhoneStore(ctx: Context) {
 class PhoneActivity : Activity(), SensorEventListener {
     lateinit var store: PhoneStore; private set
     private lateinit var view: PhoneView
-    lateinit var air: Air; private set
+    lateinit var all: Together; private set
+    val air get() = all.air
     val hands by lazy { Hands(this, { store.sound }, { store.buzz }) }
     private val sensors by lazy { getSystemService(SensorManager::class.java) }; private val main = Handler(Looper.getMainLooper())
-    /** The watch's last word on its pal, kept so it can be shown while the watch is away. */
-    var report: Report? = null; private set
-    /** True when the watch has a newer app, whose words this one cannot read. */
-    var behind = false; private set
+    val report get() = all.report
+    val behind get() = all.behind
     val wrist = Wrist(); val still = Still(); private val stride = Stride(); var tilt = 0f; private set
     /** True while the phone lies on a table. The watch's tilt steers then, and the phone's own does the rest of the time. */
     var lying = false; private set; private var up = 0f
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); store = PhoneStore(this); air = Air(this); report = Report.read(store.report); if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
-        view = PhoneView(this, store); setContentView(view); open(intent, b == null)
+        super.onCreate(b); all = Together.of(this); store = all.store; if (Build.VERSION.SDK_INT >= 30) window.setDecorFitsSystemWindows(false)
+        view = PhoneView(this, store); setContentView(view); all.screen = this; open(intent, b == null)
     }
+    override fun onDestroy() { super.onDestroy(); if (all.screen === this) all.screen = null }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); open(i, true) }
     private fun open(i: Intent?, fresh: Boolean) {
         // A passport in a link comes from outside. It is only ever shown, and never changes what was done here.
-        i?.data?.takeIf { fresh && it.scheme == "wildellum" }?.let { view.stamp(it.toString()) }
+        i?.data?.takeIf { fresh && it.scheme == "wildellum" }?.let { if (it.host == "sync") view.invited(it.toString()) else view.stamp(it.toString()) }
         if (i == null || applicationInfo.flags and ApplicationInfo.FLAG_DEBUGGABLE == 0) return
         val now = System.currentTimeMillis() / 60_000
         i.getStringExtra("demo")?.let { s -> store.frozen = true; store.barn.pet = Save.read("$s;last=$now")?.also { if (it.bornAt == 0L) it.bornAt = now - 6000 } }
@@ -79,22 +87,24 @@ class PhoneActivity : Activity(), SensorEventListener {
     // ---- the watch ----
     /** False until the watch's latest word has been looked for, so a request it already answered is never called late. */
     var caughtUp = false; private set
-    override fun onResume() { super.onResume(); caughtUp = false; air.listen(::hear); air.read(Paths.REPORT, { caughtUp = true }) { hear(Paths.REPORT, it) }; reach(); view.resume(); motion(view.playing) }
+    override fun onResume() { super.onResume(); caughtUp = false; air.listen(::hear); air.read(Paths.REPORT, { caughtUp = true }) { hear(Paths.REPORT, it) }; all.tell(); reach(); view.resume(); motion(view.playing) }
     override fun onPause() { super.onPause(); main.removeCallbacks(again); view.pause(); test?.stop(); air.deaf(); sensors.unregisterListener(this); store.save() }
     private val again = Runnable { reach() }
     /** Looks for the watch now, and again every so often: more often during a game, which stops talking to a watch that has gone. */
-    fun reach() { main.removeCallbacks(again); air.find { if (it && !view.playing) publish(); view.invalidate() }; main.postDelayed(again, if (view.playing) 5_000 else 20_000) }
-    /** Leaves every unanswered request, and who lives on the ranch, for the watch. Safe to do as often as you like. */
-    fun publish() { store.saveOutbox(); if (!store.frozen) air.publish(Paths.ASKS, store.outbox.write(store.book.friends)) }
+    fun reach() { main.removeCallbacks(again); air.find { if (it && !view.playing) publish(); view.invalidate() }; if (!view.playing) all.tell(); main.postDelayed(again, if (view.playing) 5_000 else 20_000) }
+    fun publish() { all.publish() }
+    /** Something was chosen or heard elsewhere. */
+    fun changed() { if (all.behind) view.say(Pocket(store.lang).update); view.invalidate() }
+    /** The watch has spoken. What it answered is only felt while this screen is in front. */
+    fun heard(r: Report, got: List<Pair<Ask, Answer>>) { view.guest(r); if (view.running) for ((a, what) in got) view.answered(a, what) }
     private fun hear(path: String, text: String) {
         when (path) {
-            Paths.REPORT -> { val r = Report.read(text) ?: run { if (Wire.newer(text)) { behind = true; view.say(Pocket(store.lang).update) }; return }; behind = false; val got = store.outbox.hear(r) ?: return
-                report = r; store.report = text; view.guest(r); for ((a, what) in got) view.answered(a, what); if (got.isNotEmpty()) publish() }
+            Paths.REPORT -> all.hear(text)
             Paths.FEEL -> Feel.read(text)?.let { if (!view.late(it)) wrist.hear(it, view.gameId) }
             Paths.PONG -> test?.pong(text)
         }
     }
-    fun ask(act: Do, arg: String) { store.outbox.add(act, arg, System.currentTimeMillis() / 60_000); publish(); if (air.peer == null) reach() }
+    fun ask(act: Do, arg: String) { all.ask(act, arg); if (air.peer == null) reach() }
     /** How long ago the watch was last known, in minutes. A watch in reach is here now, even if its pal has had no news. */
     fun since(at: Long, now: Long) = if (air.near) 0L else now - at
     /** Live play needs the watch close by. Through anything slower the messages pile up and arrive many seconds late, so then only the end of a game is sent. */
@@ -142,5 +152,5 @@ class PhoneActivity : Activity(), SensorEventListener {
     fun copy(s: String) = getSystemService(ClipboardManager::class.java).setPrimaryClip(ClipData.newPlainText("Wild Ellum passport", s))
     /** Reads the clipboard, only when the stamp button is tapped. */
     fun pasted(): String = getSystemService(ClipboardManager::class.java).primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(this)?.toString().orEmpty()
-    fun openSite(code: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SITE + "/#pass=" + code))) } catch (e: android.content.ActivityNotFoundException) { android.util.Log.w("Pals", "No browser") } }
+    fun openSite(what: String) { try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.SITE + "/#" + what))) } catch (e: android.content.ActivityNotFoundException) { android.util.Log.w("Pals", "No browser") } }
 }
