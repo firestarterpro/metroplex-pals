@@ -18,7 +18,7 @@ class LinkTest {
         for (seed in 1..60) {
             val r = Random(seed); val now = 10_000L; var watch = barn(now); val care = Care(eng); var box = Outbox("a"); val toWatch = Bad(r); val toPhone = Bad(r); var seq = 0L; val asked = ArrayList<Ask>(); val answered = ArrayList<String>()
             for (t in 0 until 900) {
-                if (t < 400 && r.nextInt(12) == 0) { val act = Do.entries.random(r); val arg = when (act) { Do.FEED -> Food.entries.random(r).name; Do.SWAP -> Species.entries.random(r).name + ":KID"; Do.HAT -> Hat.entries.random(r).name; Do.LOOK -> Look.entries.random(r).name; else -> "" }; asked += box.add(act, arg, now) }
+                if (t < 400 && r.nextInt(12) == 0) { val act = Do.entries.random(r); val arg = when (act) { Do.FEED -> Food.entries.random(r).name; Do.SWAP -> Species.entries.random(r).name + ":KID"; Do.HAT -> Hat.entries.random(r).name + ":" + Species.entries.random(r); Do.LOOK -> Look.entries.random(r).name + ":" + Species.entries.random(r); else -> "" }; asked += box.add(act, arg, now) }
                 if (t % 7 == 0) toWatch.send(t, box.write())
                 for (m in toWatch.take(t)) care.work(watch, Outbox.read(m), now)
                 if (t % 9 == 0) toPhone.send(t, Report.of(watch, ++seq, now).write())
@@ -105,4 +105,46 @@ class LinkTest {
         val b = barn(0); for (i in 0 until 7000) b.done["a.0-$i"] = 0L to Answer.DONE; assertTrue(Report.of(b, 1, 0).write().length < 9000); assertTrue("a.0-6999" in Report.of(b, 1, 0).done)
     }
     @Test fun `workout totals stay on the watch`() { val b = barn(0); b.pet!!.workouts = 2; b.pet!!.workoutMin = 75; val r = Report.read(Report.of(b, 1, 0).write())!!; assertEquals(0, r.pet!!.workoutMin); assertEquals(0, r.pet!!.workouts); assertEquals(75, b.pet!!.workoutMin) }
+    @Test fun `a hat goes to the pal it was picked for, even after a swap`() {
+        val care = Care(eng); val b = barn(0); val before = b.pet!!.hat; val hat = Hat.entries.last { it != before }; val look = Look.entries.last { it != b.pet!!.look }; val box = Outbox("a")
+        val lost = box.add(Do.HAT, "${hat.name}:BOBCAT", 0); box.add(Do.HAT, "${hat.name}:LACY", 0); box.add(Do.LOOK, "${look.name}:LACY", 0)
+        care.apply(b, Ask("watch", Do.SWAP, "BAT:KID", 1), 1); val bat = Save.write(b.pet!!); val lacy = b.find(Species.LACY)!!; val last = lacy.last
+        care.work(b, Outbox.read(box.write()), 1); assertEquals(bat, Save.write(b.pet!!)); assertEquals(hat, lacy.hat); assertEquals(look, lacy.look); assertEquals("a waiting pal does not get older", last, lacy.last); assertEquals(Answer.NOBODY, b.done[lost.id]!!.second)
+        care.apply(b, Ask("me", Do.HAT, hat.name, 1), 1); assertEquals("without a name it is for the one that is out", hat, b.pet!!.hat)
+    }
+    @Test fun `growing up during a phone request is kept until it can be shown`() {
+        for (look in listOf(Look.KID, Look.TEEN)) {
+            fun pal() = eng.ready(Species.LACY, look, 0)
+            val big = setOf(News.GREW, News.EVOLVED)
+            val t = (1L..60_000L step 15).first { n -> eng.tick(pal(), n).any { it in big } }; val seen = eng.tick(pal(), t).filter { it in big }
+            val b = Barn(pal()); val c = Care(eng); c.work(b, listOf(Ask("a", Do.PET, "", t), Ask("b", Do.HAT, "OWN:LACY", t), Ask("c", Do.CLEAN, "", t + 1)), t + 1)
+            assertEquals(seen, b.news.filter { it in big }); assertEquals(seen, b.takeNews().filter { it in big }); assertTrue(b.news.isEmpty())
+            for ((act, arg) in listOf(Do.PET to "", Do.HAT to "OWN:LACY", Do.LOOK to "OWN:LACY", Do.RIDE to "METRO:LACY")) { val one = Barn(pal()); c.work(one, listOf(Ask("x", act, arg, t)), t); assertEquals("$act", seen, one.news.filter { it in big }) }
+            assertEquals("a focus session never hides it", seen.last(), News.top(seen + News.CLOCKED_OUT + News.EVENT))
+            val gone = Barn(pal()); c.work(gone, listOf(Ask("a", Do.PET, "", t), Ask("b", Do.SWAP, "BAT:KID", t)), t); assertTrue("it is not told about somebody else", gone.news.isEmpty())
+        }
+    }
+    @Test fun `what the wrist did during a long silence does not all land at once`() {
+        val w = Wrist(); w.hear(Feel(7, 1, 0f, 0f, 0, 1f), 7); w.frame(.05f); w.hear(Feel(7, 3, 30f, 0f, 1, 1f), 7); assertEquals(30f, w.crown()); assertTrue(w.tapped())
+        repeat(40) { w.frame(.05f) }; assertFalse(w.live); w.hear(Feel(7, 40, 500f, 0f, 3, 1f), 7); assertTrue(w.live)
+        for (i in 41..60) w.hear(Feel(7, i.toLong(), 500f + i, 0f, 3 + i, 1f), 7); assertEquals("held up and then all at once", 0f, w.crown()); assertFalse(w.tapped()); repeat(6) { w.frame(.05f) }
+        w.hear(Feel(7, 61, 570f, 0f, 64, 1f), 7); assertEquals(10f, w.crown()); assertTrue(w.tapped())
+        repeat(40) { w.frame(.05f) }; w.hear(Feel(7, 70, 90f, 0f, 9, 1f, since = 5), 7); assertEquals(0f, w.crown()); repeat(6) { w.frame(.05f) }; w.hear(Feel(7, 71, 95f, 0f, 9, 1f, since = 5), 7); assertEquals(5f, w.crown())
+        w.clear(); repeat(3) { w.frame(.05f) }; w.hear(Feel(8, 80, 12f, 0f, 1, 1f), 8); assertEquals("a watch that joins at once counts from the start", 12f, w.crown()); assertTrue(w.tapped())
+        w.clear(); repeat(80) { w.frame(.05f) }; w.hear(Feel(9, 90, 400f, 0f, 9, 1f), 9); assertEquals("one that is late does not", 0f, w.crown()); assertFalse(w.tapped())
+    }
+    @Test fun `a ride or a focus session never lands on another pal`() {
+        val c = Care(eng); val b = barn(0); val go = b.pet!!.zone.other.name; c.apply(b, Ask("w", Do.SWAP, "BAT:KID", 0), 0); val bat = Save.write(b.pet!!)
+        assertEquals(Answer.NOBODY, c.apply(b, Ask("1", Do.RIDE, "$go:LACY", 0), 0)); assertEquals(Answer.NOBODY, c.apply(b, Ask("2", Do.FOCUS, "ON:LACY", 0), 0)); assertEquals(bat, Save.write(b.pet!!))
+        val to = b.pet!!.zone.other; for (i in 3..4) assertEquals(Answer.DONE, c.apply(b, Ask("$i", Do.RIDE, "${to.name}:BAT", 0), 0)); assertEquals(to, b.pet!!.zone)
+        for (i in 5..6) c.apply(b, Ask("$i", Do.FOCUS, "ON:BAT", 0), 0); assertTrue(eng.clockedIn(b.pet!!, 0)); c.apply(b, Ask("7", Do.FOCUS, "OFF:BAT", 0), 0); assertFalse(eng.clockedIn(b.pet!!, 0))
+    }
+    @Test fun `every answer has words that fit it`() { for (l in Lang.entries) { val p = Pocket(l); val w = Words(l); assertNotEquals(p.late, p.answer(Answer.NOBODY, w)); assertNotEquals(p.late, p.answer(Answer.UNKNOWN, w)); assertEquals(p.late, p.answer(Answer.STALE, w)) } }
+    @Test fun `a focus session is over by the time the reminder comes`() {
+        // The app is left at every minute of a session and just after it, whatever the pal's own five-minute steps are.
+        for (at in 0L..14L) for (left in at..at + 34) {
+            val p = eng.ready(Species.LACY, Look.KID, 0); eng.tick(p, at); eng.clockIn(p, at); val end = p.clockInUntil; if (News.CLOCKED_OUT in eng.tick(p, left)) { assertTrue(left >= end); assertTrue(eng.nextAlert(p, left)!! >= 30); continue }
+            val rings = left + eng.nextAlert(p, left)!!; assertTrue("$at $left", rings > left && rings <= maxOf(end + Engine.STEP, left + 1)); assertTrue("$at $left", News.CLOCKED_OUT in eng.tick(p, rings))
+        }
+    }
 }

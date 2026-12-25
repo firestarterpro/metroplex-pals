@@ -80,8 +80,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     /** Today as month * 100 + day. */
     private val today: Int get() = demoDay ?: Calendar.getInstance().let { (it.get(Calendar.MONTH) + 1) * 100 + it.get(Calendar.DAY_OF_MONTH) }
 
-    fun resume() { running = true; tickAt = 0; lastFrame = 0; shared = null; visitor = ""; visitAt = ms + 12_000; requestFocus(); rejoin(); invalidate() }
-    fun pause() { running = false; if (mode == Mode.GAME || mode == Mode.ALONG) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) } }
+    fun resume() { running = true; missed += store.takeNews(); tickAt = 0; lastFrame = 0; shared = null; visitor = ""; visitAt = ms + 12_000; requestFocus(); rejoin(); invalidate() }
+    fun pause() { running = false; swept(); if (mode == Mode.GAME || mode == Mode.ALONG) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) }; store.keepNews(missed); missed.clear() }
     /** Says once that a new season has begun, when nothing else is being said. */
     private fun greet() {
         if (store.frozen || mode != Mode.HOME || ms < saidUntil) return
@@ -91,6 +91,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     fun say(s: String, forMs: Long = 2600) { said = s; saidUntil = ms + forMs }
 
     private fun go(m: Mode) {
+        if (m != Mode.HOME && m != Mode.MENU) swept()
         mode = m; keepScreenOn = m == Mode.GAME || m == Mode.RIDE || m == Mode.ALONG; host.tiltOn(m == Mode.GAME || m == Mode.ALONG); host.pulse(m == Mode.WORKOUT); host.backTrap(m != Mode.HOME && !(m == Mode.PICK && ask == Pick.PAL && pet == null))
         sure = false; crownSum = 0f; slide = 0f
     }
@@ -172,7 +173,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     /** Giving up a pet takes two taps. */
     private fun confirm(f: () -> Unit) { if (sure) { sure = false; f() } else { sure = true; host.buzz(Buzz.THUD) } }
-    private fun newEgg() { pet = null; store.clearPet(); chooser(Pick.PAL, 0) }
+    private fun newEgg() { pet = null; missed.clear(); store.clearPet(); chooser(Pick.PAL, 0) }
     /** Debug builds only: opens a screen without touching the watch, so screenshots never send taps to a lock screen. */
     fun demoOpen(s: String, pick: Int = 0) {
         keepScreenOn = true; val p = pet
@@ -200,6 +201,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     private fun arrived(p: Pet) { px = 56f; partyUntil = ms + 1800; say(words.arrived(p.zone), 3200); host.buzz(Buzz.PARTY) }
     private fun clean() { val p = pet ?: return; awake(); if (p.mess > 0) { sweepAt = ms; host.buzz(Buzz.SWEEP); host.sfx("sfx_clean", Sfx.clean) } else say(words.tidy()) }
+    /** Finishes a sweep that something else cuts short, so the mess is gone all the same. */
+    private fun swept() { val p = pet ?: return; if (ms - sweepAt < SWEEP && p.mess > 0) eng.clean(p) }
     private fun clockIn() {
         val p = pet ?: return; awake()
         if (eng.clockedIn(p, now)) p.clockInUntil = 0 else { eng.clockIn(p, now); say("${words.focus(p.zone)} · ${words.minutes(Engine.CLOCK_IN)}") }
@@ -263,19 +266,21 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
 
     // ---- what the phone asks for ----
-    /** News that came while the app was not in front. It is told on the way back in. */
+    /** News that has not been told yet. It waits while the app is not in front, or while a menu hides the words. */
     private val missed = ArrayList<News>()
     /** Carries out the phone's requests on the pal that is out here, and shows them as if they had been done on the watch. */
     fun asked(asks: List<Ask>) {
         val was = pet; if (store.frozen) return
-        was?.let { val news = eng.tick(it, now); if (running) hear(news) else missed += news }
-        val b = store.barn(was); val new = asks.filter { it.id !in b.done }.sortedBy { it.at }; if (!Care(eng).work(b, asks, now)) return
-        store.cool(was, b); store.save(b); pet = b.pet; val p = b.pet ?: return
+        val b = store.barn(was); was?.let { b.tell(eng.tick(it, now)) }
+        val new = asks.filter { it.id !in b.done }.sortedBy { it.at }; val any = Care(eng).work(b, asks, now); if (!any && b.news.isEmpty()) return
+        // Off screen it stays in the save, and is told on the way back in.
+        val news = if (running) b.takeNews() else emptyList()
+        store.cool(was, b); store.save(b); pet = b.pet; val p = b.pet ?: return; if (p !== was) fresh(); missed += news; if (!any) return
         val got = new.mapNotNull { a -> b.done[a.id]?.second?.takeIf { it in SHOWN }?.let { a to it } }; if (got.isEmpty()) return
         val left = got.any { it.first.act == Do.RIDE && it.second == Answer.DONE }
         if (p !== was) {
             // Whatever is open belongs to the pal that left. Only a workout goes on with the new one, unless that is an egg or the workout was long over.
-            fresh(); missed.clear(); if (p.stage == Stage.EGG || store.sweatFrom == 0L) sweatFrom = 0
+            if (p.stage == Stage.EGG || store.sweatFrom == 0L) sweatFrom = 0
             if (mode != Mode.HOME && mode != Mode.ALONG && (mode != Mode.WORKOUT || sweatFrom == 0L)) { go(Mode.HOME); crownRest = ms + 1500 }
         } else if (mode == Mode.MENU || mode == Mode.STATS || mode == Mode.RIDE && left) { go(Mode.HOME); crownRest = ms + 1500 }
         // Nothing buzzes or talks over a game. The ring around the edge moves all the same.
@@ -294,7 +299,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             Do.CURE -> cured(done)
             Do.PET -> petted(p)
             Do.WARM -> if (done) warmed(p)
-            Do.HAT, Do.LOOK -> { trickAt = ms; host.buzz(Buzz.HEART) }
+            Do.HAT, Do.LOOK -> if (a.arg.substringAfter(':', p.species.name) == p.species.name) { trickAt = ms; host.buzz(Buzz.HEART) }
             Do.SWAP -> { host.buzz(Buzz.HEART); if (p.stage != Stage.EGG) host.sing(Animals.of(p.species).voice) }
             Do.RIDE -> arrived(p)
         }
@@ -324,7 +329,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         sense = s; senseAt = m
         if (s.scene == Outing.NONE) { if (mode == Mode.ALONG) leaveAlong(); return }
         // What just happened here is shown first: a score, workout minutes, a new pal. The next message joins.
-        if (mode != Mode.ALONG) { if ((mode == Mode.HOME || mode == Mode.MENU) && pet != null && s.game != quitGame && m > saidUntil && m > partyUntil) join(s); return }
+        if (mode != Mode.ALONG) { if ((mode == Mode.HOME || mode == Mode.MENU) && pet != null && s.game != quitGame && m > saidUntil && m > partyUntil && m - sweepAt > SWEEP) join(s); return }
         if (was == null || s.game != was.game) { join(s); return }
         if (s.hits > was.hits) { hitAt = m; host.buzz(s.buzz) }
         if (s.friend != was.friend && s.friend.isNotEmpty()) { friend = s.friend; friendAt = m }
@@ -402,12 +407,14 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
 
     // ---- input ----
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var downMode = Mode.HOME; private var held = false
+    /** True for a touch that began right after a game or a ride. Those taps were meant for what has just ended. A swipe still counts. */
+    private var resting = false
     private val hold = Runnable { if (downMode == Mode.HOME && mode == Mode.HOME && pet?.stage != Stage.EGG) { held = true; clockIn() } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; lastX = e.x; downMode = mode; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n }; if (mode == Mode.ALONG && e.x >= width * .16f) tapped() }
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; lastX = e.x; downMode = mode; held = false; resting = mode == Mode.HOME && ms < crownRest; if (!resting) postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n }; if (mode == Mode.ALONG && e.x >= width * .16f) tapped() }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) + abs(e.y - downY) > width * .06f) removeCallbacks(hold)
                 if (mode == Mode.GAME) moves.drag = e.x / width * n
@@ -420,7 +427,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
                 if (held || mode != downMode) return true // The screen changed under the finger, for example when a game ran out: that touch was not meant for the new one.
                 val dx = e.x - downX; val dy = e.y - downY; val far = width * .14f
                 when {
-                    abs(dx) < far && abs(dy) < far -> tap(e.x / width * n, e.y / height * n)
+                    abs(dx) < far && abs(dy) < far -> if (!resting) tap(e.x / width * n, e.y / height * n)
                     downX < width * .16f && dx > far && abs(dx) > abs(dy) -> if (!back()) host.leave()
                     abs(dx) > abs(dy) -> swipe(if (dx < 0) 1 else -1)
                     dy < 0 -> if (mode == Mode.HOME && pet?.stage != Stage.EGG) openMenu()
@@ -477,7 +484,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         host.buzz(Buzz.HEART); if (pet?.stage != Stage.EGG) { awake(); host.sing(Animals.of(k).voice) }; go(Mode.HOME)
     }
     /** A pal that has just come out starts from the middle, with nothing left over from the one before. */
-    private fun fresh() { px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; sweepAt = 0; actAt = ms + 5000 }
+    private fun fresh() { px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; sweepAt = 0; missed.clear(); actAt = ms + 5000 }
     private fun tapPet() {
         val p = pet ?: return; val need = eng.need(p, now); val wasAsleep = sleeping(p); awake(); p.asleep = false
         if (wasAsleep) { host.buzz(Buzz.SOFT); return }
@@ -507,7 +514,11 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     private val nextFrame = Runnable { invalidate() }
     override fun onDraw(c: Canvas) {
         val m = ms; val dt = if (lastFrame == 0L) .03f else ((m - lastFrame) / 1000f).coerceAtMost(.2f); lastFrame = m; val t = (m % 3_600_000) / 1000f
-        pet?.let { p -> if (m > tickAt) { tickAt = m + 5000; val news = missed + eng.tick(p, now); missed.clear(); hear(news); greet() } }; share(m)
+        pet?.let { p ->
+            val tick = m > tickAt; if (tick) { tickAt = m + 5000; missed += eng.tick(p, now) }
+            if (missed.isNotEmpty() && mode != Mode.PICK && mode != Mode.MENU && mode != Mode.STATS) { val news = missed.toList(); missed.clear(); hear(news) }
+            if (tick) greet()
+        }; share(m)
         slide *= .72f
         val p = pet
         if (p == null || mode == Mode.PICK) pick(t) else when (mode) { Mode.GAME -> game(p, t, dt); Mode.RIDE -> ride(p, t, dt); Mode.WORKOUT -> workout(p, t, dt); Mode.ALONG -> along(p, t, dt); else -> home(p, t, dt) }
@@ -567,7 +578,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     private fun hear(news: List<News>) {
         val p = pet ?: return
-        when (news.lastOrNull { it != News.EVENT } ?: news.lastOrNull()) {
+        when (News.top(news)) {
             News.GREW -> { say(words.grew(), 4000); partyUntil = ms + 3000; host.buzz(Buzz.PARTY); host.sfx("sfx_level_up", Sfx.levelUp) }
             News.EVOLVED -> { say(words.grown(p) + "!", 5000); partyUntil = ms + 4000; host.buzz(Buzz.PARTY); host.sfx(holidaySfx(), Sfx.levelUp) }
             News.CLOCKED_OUT -> { say(words.clockedOut(), 4000); partyUntil = ms + 2500; host.buzz(Buzz.PARTY); host.sfx(holidaySfx(), Sfx.levelUp) }
@@ -618,7 +629,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             if (trick > 0) for (i in 0..2) Scenes.heart(o, px + (i - 1) * 13 + sin(t * 6 + i) * 2, 56 - (1 - trick) * 18 - i % 2 * 5)
             if (!asleep && !focus && need != Need.NONE && mode == Mode.HOME) Scenes.bubble(o, (px + if (px < 60) 26 else -26).toInt(), 50, t)
         }
-        if (m - sweepAt < 900) { val k = (m - sweepAt) / 900f; o.blit(Icons.clean, (14 + k * 74).toInt(), 80 + (sin(k * 25) * 3).toInt(), scale = 2); if (k > .8f && p.mess > 0) { eng.clean(p); partyUntil = m + 900; store.save(p) } }
+        if (m - sweepAt < SWEEP) { val k = (m - sweepAt) / SWEEP.toFloat(); o.blit(Icons.clean, (14 + k * 74).toInt(), 80 + (sin(k * 25) * 3).toInt(), scale = 2); if (k > .8f && p.mess > 0) { eng.clean(p); partyUntil = m + 900; store.save(p) } }
         if (party) confetti(t)
         Scenes.weather(o, t, eng.weather(p, now), 74)
         if (mode == Mode.MENU || mode == Mode.STATS) { o.shade(rgb(0x0B0D18), if (mode == Mode.STATS) .8f else .68f); if (mode == Mode.MENU) carousel { i -> items[i.mod(items.size)].icon } }
@@ -764,6 +775,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         /** With no word from the phone for this long, its game is taken to be over. */
         const val QUIET = 6000L
         const val HOP = 2800L
+        /** How long the broom takes. */
+        const val SWEEP = 900L
         val unpack: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "Pals pictures").apply { isDaemon = true } }
         /** Answers worth showing here. The rest changed nothing and are the phone's to explain. */
         val SHOWN = setOf(Answer.DONE, Answer.FULL, Answer.WONT, Answer.TIDY, Answer.GOOD, Answer.WELL)

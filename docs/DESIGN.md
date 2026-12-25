@@ -71,7 +71,8 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 
 - **Heart rate stays on the watch.** The first plan sent the current beats per minute to the phone during a game. How still your hand is does the same job in Critter Watch, needs no permission, and never rewards a fast pulse.
 - **A lost message costs nothing.** During a game both sides send totals and states, never single events, so the next message makes up for a lost one.
-- **Requests say what is wanted,** not "switch it". "Focus off" that arrives late leaves focus off.
+- **Requests say what is wanted,** not "switch it". "Focus off" that arrives late leaves focus off. Those that change one pal for good also name it, because another may be out by the time they arrive.
+- **News is kept until it has been seen.** Growing up happens a few times in a life and is noticed only once, by whatever makes the pal older: a screen, a phone request or a reminder. So it is saved with the pals, and only the watch's own screen takes it out.
 - **The link is quick over Bluetooth and useless for live play without it.** Measured on a Pixel Watch 3 and a Pixel 10a: 66 ms there and back, slowest 5% from 139 ms, none of 500 lost. With Bluetooth off it was 5 to 7 seconds and growing, while Android could still call the watch near for a few seconds. So live messages are only sent while the watch is near, each answer names the newest message it had heard so that late ones are ignored and the phone's own controls take over, the watch keeps its own heartbeat rhythm, and nothing needs a split-second tap on the wrist.
 - **Ten messages a second,** and twenty only while tilt steers. Twenty was no quicker, and the link cost the watch about 29 mA in the test.
 - **A paused game goes quiet,** so the watch returns to its own pal after six seconds and can sleep. Critter Watch pauses itself after three minutes without a touch.

@@ -64,12 +64,16 @@ class Store(ctx: Context) {
     fun parked(k: Species): Pet? = if (frozen) null else Save.read(sp.getString("park_$k", null))
     fun unpark(k: Species) { if (!frozen) sp.edit().remove("park_$k").apply() }
     /** Every pal here, with the requests already dealt with. A screen passes the pal it holds, which can be ahead of the saved one. */
-    fun barn(out: Pet? = load()) = Barn(out, Species.entries.mapNotNull { k -> parked(k)?.let { k to it } }.toMap(LinkedHashMap()), legacy).also { it.readDone(sp.getString("done", null)) }
+    fun barn(out: Pet? = load()) = Barn(out, Species.entries.mapNotNull { k -> parked(k)?.let { k to it } }.toMap(LinkedHashMap()), legacy).also { it.readDone(sp.getString("done", null)); it.tell(news()) }
+    private fun news() = sp.getString("news", "").orEmpty().split(",").mapNotNull { n -> News.entries.find { it.name == n } }
+    /** What happened to the pal while no screen was open. It is told once. */
+    fun takeNews(): List<News> = if (frozen) emptyList() else news().also { if (it.isNotEmpty()) sp.edit().remove("news").apply() }
+    fun keepNews(n: List<News>) { if (!frozen && n.isNotEmpty()) sp.edit().putString("news", (news() - n.toSet() + n).joinToString(",")).apply() }
     /** The whole barn in one write, so a restart in between can never count a request twice. It is on the disk before the phone hears the answer. */
     fun save(b: Barn) {
         if (frozen) return
         val e = sp.edit(); b.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) b.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k")
-        e.putString("legacy", b.legacy).putString("done", b.doneText()).commit()
+        e.putString("legacy", b.legacy).putString("done", b.doneText()).putString("news", b.news.joinToString(",")).commit()
     }
     /** When the phone brings out another pal, the one that leaves gets its workout minutes first if the workout cannot go on: an egg cannot run, and one left open for three hours is long over. */
     fun cool(was: Pet?, b: Barn) { if (sweatFrom == 0L || was == null || was === b.pet || b.pet?.stage != Stage.EGG && System.currentTimeMillis() / 60_000 - sweatSeen <= 180) return; engine.workout(was, (sweatSeen - sweatFrom).coerceIn(0, 600).toInt()); sweat(0, 0) }
@@ -247,7 +251,7 @@ object Phone {
     /** Reads what the phone left before this app was put on the watch. Only the newest is kept, and whatever was dealt with before does not count again. */
     fun catchUp(c: Context) { val a = c.applicationContext; air(a).read(Paths.ASKS) { asked(a, it) } }
     fun asked(c: Context, text: String) {
-        val v = screen; val s = v?.store ?: Store(c); if (s.frozen || Wire.read(text) == null) return
+        val v = screen; val s = v?.store ?: Store(c); if (Wire.newer(text) && v?.running == true) v.say(Pocket(s.lang).update); if (s.frozen || Wire.read(text) == null) return
         val asks = Outbox.read(text); val first = !s.paired; if (first) s.paired = true; Outbox.friends(text).let { if (it != s.friends) s.friends = it }
         if (asks.isNotEmpty()) {
             if (v != null) v.asked(asks) else { val b = s.barn(); val was = b.pet; if (Care(s.engine).work(b, asks, System.currentTimeMillis() / 60_000)) { s.cool(was, b); s.save(b) } }
@@ -307,18 +311,20 @@ object Hollers {
     fun cancel(c: Context) = c.getSystemService(AlarmManager::class.java).cancel(intent(c))
     fun schedule(c: Context, s: Store) {
         val p = s.load() ?: return; val now = System.currentTimeMillis() / 60_000
-        val wait = if (s.engine.clockedIn(p, now)) (p.clockInUntil - now).toInt() + 1 else (s.engine.nextNeed(p, now)?.first ?: return).coerceAtLeast(30)
+        val wait = s.engine.nextAlert(p, now) ?: return
         c.getSystemService(AlarmManager::class.java).setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, System.currentTimeMillis() + wait * 60_000L, intent(c))
     }
 }
 
 class HollerReceiver : BroadcastReceiver() {
     override fun onReceive(c: Context, i: Intent) {
-        val s = Store(c); if (!s.hollers) return
-        val p = s.load() ?: return; val now = System.currentTimeMillis() / 60_000; val w = Words(s.lang)
-        val done = News.CLOCKED_OUT in s.engine.tick(p, now); val need = s.engine.need(p, now)
-        if (!done && need == Need.NONE) return
-        s.save(p)
+        // A screen that was left open still holds the pal, so it is that one that gets older and never a second copy.
+        val v = Phone.screen?.takeIf { !it.store.frozen }; if (v?.running == true) return
+        val s = v?.store ?: Store(c); if (!s.hollers) return
+        val p = (if (v != null) v.pet else s.load()) ?: return; val now = System.currentTimeMillis() / 60_000; val w = Words(s.lang)
+        val news = s.engine.tick(p, now); val done = News.CLOCKED_OUT in news; val need = s.engine.need(p, now)
+        s.save(p); s.keepNews(news - News.CLOCKED_OUT)
+        if (!done && need == Need.NONE) { Hollers.schedule(c, s); return }
         val nm = c.getSystemService(NotificationManager::class.java); nm.createNotificationChannel(NotificationChannel("hollers", "Hollers", NotificationManager.IMPORTANCE_DEFAULT))
         val open = PendingIntent.getActivity(c, 2, Intent(c, MainActivity::class.java), PendingIntent.FLAG_IMMUTABLE)
         nm.notify(1, Notification.Builder(c, "hollers").setSmallIcon(R.drawable.ic_holler).setContentTitle(w.species(p.species)).setContentText(if (done) w.clockedOut() else w.need(need, p.zone)).setContentIntent(open).setAutoCancel(true).build())

@@ -50,7 +50,12 @@ data class Pet(
 }
 
 /** Something worth telling the player about. */
-enum class News { HATCHED, GREW, EVOLVED, CLOCKED_OUT, EVENT }
+enum class News { HATCHED, GREW, EVOLVED, CLOCKED_OUT, EVENT;
+    companion object {
+        /** The one to tell when there are several. Growing up happens a few times in a life, so nothing may push it aside. */
+        fun top(all: List<News>) = listOf(EVOLVED, GREW, CLOCKED_OUT, EVENT).firstOrNull { it in all }
+    }
+}
 
 class Engine(val hourAt: (Long) -> Int) {
     companion object {
@@ -221,6 +226,9 @@ class Engine(val hourAt: (Long) -> Int) {
         for (i in STEP..24 * 60 step STEP) { tick(c, now + i); val n = need(c, now + i); if (n != Need.NONE) return i to n }
         return null
     }
+
+    /** Minutes to wait before a reminder, or null when there is nothing to come back for. A focus session ends with the first step after its time is up, so until that step it still has to be told, even when it is no longer running. */
+    fun nextAlert(p: Pet, now: Long): Int? = if (p.clockInUntil > 0) ((p.clockInUntil - now).toInt() + STEP).coerceAtLeast(1) else nextNeed(p, now)?.first?.coerceAtLeast(30)
 }
 
 /** Plain text save, so a newer version can add fields without losing an older pet. */

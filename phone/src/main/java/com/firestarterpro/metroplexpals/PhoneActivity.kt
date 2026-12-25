@@ -56,6 +56,8 @@ class PhoneActivity : Activity(), SensorEventListener {
     private val sensors by lazy { getSystemService(SensorManager::class.java) }; private val main = Handler(Looper.getMainLooper())
     /** The watch's last word on its pal, kept so it can be shown while the watch is away. */
     var report: Report? = null; private set
+    /** True when the watch has a newer app, whose words this one cannot read. */
+    var behind = false; private set
     val wrist = Wrist(); val still = Still(); private val stride = Stride(); var tilt = 0f; private set
     /** True while the phone lies on a table. The watch's tilt steers then, and the phone's own does the rest of the time. */
     var lying = false; private set; private var up = 0f
@@ -86,16 +88,16 @@ class PhoneActivity : Activity(), SensorEventListener {
     fun publish() { store.saveOutbox(); if (!store.frozen) air.publish(Paths.ASKS, store.outbox.write(store.book.friends)) }
     private fun hear(path: String, text: String) {
         when (path) {
-            Paths.REPORT -> { val r = Report.read(text) ?: run { if (Wire.newer(text)) view.say("Update Pals on this phone"); return }; val got = store.outbox.hear(r) ?: return
+            Paths.REPORT -> { val r = Report.read(text) ?: run { if (Wire.newer(text)) { behind = true; view.say(Pocket(store.lang).update) }; return }; behind = false; val got = store.outbox.hear(r) ?: return
                 report = r; store.report = text; view.guest(r); for ((a, what) in got) view.answered(a, what); if (got.isNotEmpty()) publish() }
             Paths.FEEL -> Feel.read(text)?.let { if (!view.late(it)) wrist.hear(it, view.gameId) }
             Paths.PONG -> test?.pong(text)
         }
     }
     fun ask(act: Do, arg: String) { store.outbox.add(act, arg, System.currentTimeMillis() / 60_000); publish(); if (air.peer == null) reach() }
-    /** Live play needs the watch close by. Through anything slower the messages pile up and arrive many seconds late, so then only the end of a game is sent. */
     /** How long ago the watch was last known, in minutes. A watch in reach is here now, even if its pal has had no news. */
     fun since(at: Long, now: Long) = if (air.near) 0L else now - at
+    /** Live play needs the watch close by. Through anything slower the messages pile up and arrive many seconds late, so then only the end of a game is sent. */
     fun sense(s: Sense) { if (air.near || s.scene == Outing.NONE) air.send(Paths.SENSE, s.write()) }
 
     /** Measures the link: 500 messages there and back, ten a second and then twenty. The screen stays on for it, because a sleeping app hears nothing. */

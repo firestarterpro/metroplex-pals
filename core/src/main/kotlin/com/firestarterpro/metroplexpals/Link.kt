@@ -81,9 +81,9 @@ class Lag {
     fun late(heard: Long, now: Long) = heard < last && (last - heard >= 64 || now - at[((heard.coerceAtLeast(0) + 1) % 64).toInt()] > 1500)
 }
 
-/** Turns the wrist's totals back into what happened since last time. Late and repeated messages change nothing; a lost one is made up by the next. */
+/** Turns the wrist's totals back into what happened since last time. Late and repeated messages change nothing; a lost one is made up by the next. After a longer silence it starts afresh, or every turn made meanwhile would land at once. What was held up often comes in a bunch, so it only listens for a moment before anything counts again. */
 class Wrist {
-    private var last: Feel? = null; private var crown = 0f; private var taps = 0; private var age = 99f
+    private var last: Feel? = null; private var crown = 0f; private var taps = 0; private var age = 99f; private var waited = 0f; private var rest = 0f
     var tilt = 0f; private set
     var calm = 1f; private set
     /** False when the watch has gone quiet, so the phone's own controls take over. */
@@ -91,12 +91,14 @@ class Wrist {
     fun hear(f: Feel, game: Long) {
         if (f.game != game) return
         val was = last; if (was != null && f.seq <= was.seq) return
-        if (was != null && was.since == f.since) { crown += f.crown - was.crown; taps += (f.taps - was.taps).coerceAtLeast(0) } else { crown += f.crown; taps += f.taps }
+        val from = was?.takeIf { it.since == f.since }
+        if (if (was == null) waited > 1.5f else !live) rest = .25f
+        if (rest <= 0f) { crown += f.crown - (from?.crown ?: 0f); taps += (f.taps - (from?.taps ?: 0)).coerceAtLeast(0) }
         last = f; tilt = f.tilt; calm = f.calm; age = 0f
     }
     /** For the start of a game, so nothing left over from the last one counts. */
-    fun clear() { last = null; crown = 0f; taps = 0 }
-    fun frame(dt: Float) { age += dt }
+    fun clear() { last = null; crown = 0f; taps = 0; waited = 0f; rest = 0f }
+    fun frame(dt: Float) { age += dt; waited += dt; rest -= dt }
     fun crown() = crown.also { crown = 0f }
     fun tapped() = (taps > 0).also { taps = 0 }
 }
