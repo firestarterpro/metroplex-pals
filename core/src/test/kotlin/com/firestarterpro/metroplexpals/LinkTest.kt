@@ -100,6 +100,15 @@ class LinkTest {
         val b = barn(0); val c = Care(eng); val p = b.pet!!; val go = p.zone.other; for (i in 1..2) c.work(b, listOf(Ask("r$i", Do.RIDE, go.name, 0)), 0); assertEquals(go, p.zone)
         c.work(b, listOf(Ask("f1", Do.FOCUS, "ON", 0)), 0); assertTrue(eng.clockedIn(p, 1)); c.work(b, listOf(Ask("f2", Do.FOCUS, "OFF", 10)), 60); assertFalse(eng.clockedIn(p, 60)); c.work(b, listOf(Ask("f3", Do.FOCUS, "ON", 60), Ask("f4", Do.FOCUS, "ON", 60)), 60); assertTrue(eng.clockedIn(p, 61))
     }
+    @Test fun `a finished focus session counts, even when the next thing is asked for at once`() {
+        for (from in 0L..4L) for (late in 0L..5L) for (next in listOf("FOCUS", "RIDE")) { val b = barn(0); val c = Care(eng); val p = b.pet!!; eng.tick(p, from); c.work(b, listOf(Ask("on", Do.FOCUS, "ON", from)), from); val then = p.clockInUntil + late; val was = p.clockIns
+            c.work(b, listOf(if (next == "FOCUS") Ask("again", Do.FOCUS, "ON", then) else Ask("go", Do.RIDE, p.zone.other.name, then)), then); assertEquals("$from $late $next", was + 1, p.clockIns); eng.tick(p, then + 5); assertEquals("only once", was + 1, p.clockIns) }
+    }
+    @Test fun `the wrist is only told to do what the game hears`() {
+        for (g in Games.entries) { val says = Pocket(Lang.EN).play(Outing.ARCADE, g.name); assertEquals(g.name, g.aimed, "phone" in says) }
+        for (g in listOf(Games.CATCH, Games.ECHO, Games.BALANCE)) assertEquals("Crown and tilt steer", Pocket(Lang.EN).play(Outing.ARCADE, g.name)); assertEquals("Crown and tilt steer", Pocket(Lang.EN).play(Outing.ARCADE))
+    }
+    @Test fun `a stamp says where it came from`() { for (l in Lang.entries) assertNotEquals(Pocket(l).stamp(Passport("web", "fox", listOf("okapi"))), Pocket(l).stamp(Passport("phone", "bat", listOf("okapi")))) }
     @Test fun `hours of tapping cannot fill the link`() {
         val box = Outbox("a"); val food = box.add(Do.FEED, Food.BRISKET.name, 0); repeat(5000) { box.add(Do.PET, "", 0) }; assertEquals(100, box.waiting.size); assertTrue(food in box.waiting); assertTrue(box.write().length < 6000)
         val b = barn(0); for (i in 0 until 7000) b.done["a.0-$i"] = 0L to Answer.DONE; assertTrue(Report.of(b, 1, 0).write().length < 9000); assertTrue("a.0-6999" in Report.of(b, 1, 0).done)
