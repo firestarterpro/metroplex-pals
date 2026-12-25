@@ -1,6 +1,8 @@
 # Metroplex Pals
 
-A free pixel pet for Wear OS watches. Ten Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
+A free pixel pet for Wear OS watches and Android phones. Ten Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
+
+Then the jungle grew up through the city overnight. The trains still run, and there are 89 real rainforest animals to meet between the bus stops.
 
 ![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
 
@@ -11,7 +13,7 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 - **Holiday scenery is up to you:** evenings in season, all day, never, or one favorite season for good. An alert can tell you when each season starts.
 - **Work out together, cartoon style.** Once your pulse passes about 100, or you walk briskly, your pal's legs blur into wheels and the world smears past. Every step fills a boost, and a full one sends your pal rocketing off the screen. The watch can offer to start when it notices you exercising.
 - **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
-- **No ads, no account, no internet permission.** Your pals are saved on the watch. Your heart rate is read only while a workout is open, and is never saved or sent.
+- **No ads, no account, no internet permission**, on either app. Your pals are saved on your own watch and phone. Your heart rate is read only while a workout is open on the watch. It is never saved and never leaves the watch.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
 
 ## The pals
@@ -30,6 +32,23 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 | Bobcat | Feeds itself at night | Tap what peeks out, but not the skunk | pounces |
 
 ![The ten mini-games on the watch](docs/img/games.png)
+
+## The phone app
+
+![The phone app: the ranch, places to go, the field book, choosing a pal, Critter Watch, Trail Drive and Downtown Dash](docs/img/phone.png)
+
+The phone app is a whole game by itself, and it gets better with a watch.
+
+| Game | What you do |
+| --- | --- |
+| **Critter Watch** | Creep while an animal is busy, freeze when it looks up, and stay a while. Get to know one well and it moves to your ranch. The field book fills with checked facts about real animals |
+| **Trail Drive** | Bring ten head home through downtown. Ride up beside a stray to turn it, or wind the rope and throw. Mind the train's horn |
+| **Downtown Dash** | The cartoon dash, sideways across the whole screen. Steps, taps or the crown all fill the boost |
+| **The seven small games** | The same ones as on the watch, with touch |
+
+**With a watch on,** you feel the heartbeat of the animal you are watching, the crown winds the rope, and your new friends drop by to see the watch's pal. You can feed and play with the watch's pal from the phone too. Only the watch ever changes that pal: the phone asks, and each request counts once.
+
+Everything is open from the start for now, and every game can be played sitting down with your thumbs.
 
 ## Your choices
 
@@ -66,13 +85,13 @@ Needs a Wear OS 3 watch or newer. It isn't on the Play Store yet, so it has to b
 3. Put the watch and the computer on the same Wi-Fi. With [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), run `adb pair` and then `adb connect` using the addresses the watch shows.
 4. Run `adb install -r` followed by the APK's file name.
 
-The same file also installs on an Android 11 or newer phone. It shows the round picture in the middle of the screen, with touch in place of the crown. Pals on a phone and on a watch are separate for now.
+The phone app is a separate file, for Android 11 or newer. It updates over the watch app if you had put that on your phone, and keeps the pal you had there. For the two to find each other, both must come from the same place and the watch must be paired with the phone.
 
 Menu names can differ a little between watches. It has only been tried on a Pixel Watch 3.
 
 ## Add a pal
 
-Each animal is one file in [`animals/`](app/src/main/java/com/firestarterpro/metroplexpals/animals): names, voice, egg, game and drawing.
+Each animal is one file in [`animals/`](core/src/main/kotlin/com/firestarterpro/metroplexpals/animals): names, voice, egg, game and drawing.
 
 1. Add its name to the end of `Species` in `Pet.kt`, with a talent and two favorite foods. Never reorder the list, because saves depend on it.
 2. Copy the closest file in `animals/`, then change the words, sounds and shapes. Pals are drawn from the feet up with simple shapes, so ears, legs and tails can move on their own.
@@ -83,8 +102,15 @@ Each animal is one file in [`animals/`](app/src/main/java/com/firestarterpro/met
 
 Needs JDK 17 and Android SDK 36.
 
-- `./gradlew :app:testDebugUnitTest` checks the rules, plays every game and draws the art. `python tools/previews.py` turns the art into PNG files.
-- `./gradlew :app:assembleDebug` makes **Pals Demo**, which installs beside the real app so your own pals are safe.
-- `./gradlew :app:assembleRelease` makes the app to share. Without the signing key it is left unsigned.
+| Folder | What is in it |
+| --- | --- |
+| `core/` | The rules, games, words and drawing. No Android, so a PC can test and draw all of it |
+| `app/` | The watch app |
+| `phone/` | The phone app |
+| `shared/` | Sound, touch and the link between the two |
+
+- `./gradlew :core:test` checks the rules, plays every game and draws the art. `python tools/previews.py` turns the art into PNG files.
+- `./gradlew :app:assembleDebug :phone:assembleDebug` makes **Pals Demo** for the watch and the phone. It installs beside the real app, so your own pals are safe.
+- `./gradlew :app:assembleRelease :phone:assembleRelease` makes the apps to share. Without the signing key they are left unsigned.
 
 What's next is in [the roadmap](docs/ROADMAP.md).

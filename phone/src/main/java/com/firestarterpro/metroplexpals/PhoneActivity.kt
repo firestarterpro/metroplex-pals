@@ -92,7 +92,8 @@ class PhoneActivity : Activity(), SensorEventListener {
         }
     }
     fun ask(act: Do, arg: String) { store.outbox.add(act, arg, System.currentTimeMillis() / 60_000); publish(); if (air.peer == null) reach() }
-    fun sense(s: Sense) = air.send(Paths.SENSE, s.write())
+    /** Live play needs the watch close by. Through anything slower the messages pile up and arrive many seconds late, so then only the end of a game is sent. */
+    fun sense(s: Sense) { if (air.near || s.scene == Outing.NONE) air.send(Paths.SENSE, s.write()) }
 
     /** Measures the link: 500 messages there and back, ten a second and then twenty. The screen stays on for it, because a sleeping app hears nothing. */
     inner class LinkTest(val done: (String) -> Unit) {

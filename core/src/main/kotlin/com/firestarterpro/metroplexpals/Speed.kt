@@ -17,13 +17,18 @@ object Speed {
     /** Smears the scenery sideways and sends streaks past. `k` is how fast, 0 to 1; `roll` is how far it has run. */
     fun world(o: Px, k: Float, roll: Float) {
         if (k < .03f) return
-        val r = (3 + k * 20).toInt(); val w = o.w; val row = IntArray(w); val round = w == N && o.h == N // The phone's wide screen is smeared from edge to edge.
+        val r = (3 + k * 20).toInt(); val w = o.w; val px = o.a; val row = IntArray(w); val round = w == N && o.h == N // A phone's wide screen is smeared from edge to edge.
+        val t = ((k * 1.5f).coerceAtMost(.94f) * 256).toInt(); val u = 256 - t
         for (y in 1 until o.h - 1) {
-            val hw = if (round) half(y) else w; if (hw < 3) continue; val a = if (round) 57 - hw else 0; val b = if (round) (56 + hw).coerceAtMost(N - 1) else w - 1; System.arraycopy(o.a, y * w, row, 0, w)
+            val hw = if (round) half(y) else w; if (hw < 3) continue; val a = if (round) 57 - hw else 0; val b = if (round) (56 + hw).coerceAtMost(N - 1) else w - 1; val at = y * w; System.arraycopy(px, at, row, 0, w)
+            // A running average, written out by hand: this touches every pixel of every fast frame.
             var rr = 0; var gg = 0; var bb = 0; var n = 0
-            fun add(x: Int, s: Int) { if (x in a..b) { val c = row[x]; rr += s * (c shr 16 and 255); gg += s * (c shr 8 and 255); bb += s * (c and 255); n += s } }
-            for (x in a - r until a + r) add(x, 1)
-            for (x in a..b) { add(x + r, 1); o.a[y * w + x] = mix(row[x], rgb((rr / n shl 16) or (gg / n shl 8) or (bb / n)), (k * 1.5f).coerceAtMost(.94f)); add(x - r, -1) }
+            for (x in a..minOf(a + r - 1, b)) { val c = row[x]; rr += c shr 16 and 255; gg += c shr 8 and 255; bb += c and 255; n++ }
+            for (x in a..b) {
+                if (x + r <= b) { val c = row[x + r]; rr += c shr 16 and 255; gg += c shr 8 and 255; bb += c and 255; n++ }
+                val c = row[x]; px[at + x] = (0xFF shl 24) or (((c shr 16 and 255) * u + rr / n * t shr 8) shl 16) or (((c shr 8 and 255) * u + gg / n * t shr 8) shl 8) or ((c and 255) * u + bb / n * t shr 8)
+                if (x - r >= a) { val d = row[x - r]; rr -= d shr 16 and 255; gg -= d shr 8 and 255; bb -= d and 255; n-- }
+            }
             val h = hash(y * 31 + 7); if (h % 100 >= 8 + k * 34) continue
             val len = 10 + (h / 100 % 34) * k; val x0 = w + 30 - (roll * (1 + h / 7 % 5 * .22f) + h % 211) % (w + 90); val c = if (h / 3 % 4 == 0) INK else WHITE
             for (i in 0 until len.toInt()) { val x = (x0 + i).toInt(); if (x in a..b) o.shadeAt(x, y, c, (.25f + k * .4f) * (1 - i / len)) }

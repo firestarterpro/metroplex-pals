@@ -58,11 +58,11 @@ class Outbox(private val me: String, text: String? = null) {
 /** Which shared game is open on the phone. */
 enum class Outing { NONE, EXPLORE, TRAIL, ARCADE, DASH }
 
-/** From the wrist: totals since the game began. `calm` is 0 to 1 and comes from how still the watch is, never from a heart rate. */
-data class Feel(val game: Long, val seq: Long, val crown: Float, val tilt: Float, val taps: Int, val calm: Float) {
-    fun write() = Wire.write("game" to game, "seq" to seq, "crown" to crown, "tilt" to tilt, "taps" to taps, "calm" to calm)
+/** From the wrist: totals since `since`, which changes when the watch had to start counting again. `calm` is 0 to 1 and comes from how still the watch is, never from a heart rate. */
+data class Feel(val game: Long, val seq: Long, val crown: Float, val tilt: Float, val taps: Int, val calm: Float, val since: Long = 0) {
+    fun write() = Wire.write("game" to game, "seq" to seq, "crown" to crown, "tilt" to tilt, "taps" to taps, "calm" to calm, "since" to since)
     companion object { fun read(s: String?): Feel? { val m = Wire.read(s) ?: return null; fun f(k: String) = m[k]?.toFloatOrNull()?.takeIf { it.isFinite() } ?: 0f
-        return Feel(m["game"]?.toLongOrNull() ?: return null, m["seq"]?.toLongOrNull() ?: return null, f("crown"), f("tilt").coerceIn(-20f, 20f), m["taps"]?.toIntOrNull() ?: 0, f("calm").coerceIn(0f, 1f)) } }
+        return Feel(m["game"]?.toLongOrNull() ?: return null, m["seq"]?.toLongOrNull() ?: return null, f("crown"), f("tilt").coerceIn(-20f, 20f), m["taps"]?.toIntOrNull() ?: 0, f("calm").coerceIn(0f, 1f), m["since"]?.toLongOrNull() ?: 0) } }
 }
 
 /** To the wrist: what to feel. `beat` is beats a minute, `near` 0 to 1. `hits` counts one-off buzzes, and `buzz` is the latest. `friend` has just hopped over. */
@@ -83,7 +83,7 @@ class Wrist {
     fun hear(f: Feel, game: Long) {
         if (f.game != game) return
         val was = last; if (was != null && f.seq <= was.seq) return
-        if (was != null) { crown += f.crown - was.crown; taps += (f.taps - was.taps).coerceAtLeast(0) } else { crown += f.crown; taps += f.taps }
+        if (was != null && was.since == f.since) { crown += f.crown - was.crown; taps += (f.taps - was.taps).coerceAtLeast(0) } else { crown += f.crown; taps += f.taps }
         last = f; tilt = f.tilt; calm = f.calm; age = 0f
     }
     /** For the start of a game, so nothing left over from the last one counts. */

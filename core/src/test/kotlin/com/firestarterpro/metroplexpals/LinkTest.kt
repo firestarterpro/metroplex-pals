@@ -79,6 +79,10 @@ class LinkTest {
         w.clear(); assertEquals(0f, w.crown()); assertFalse(w.tapped()); w.hear(Feel(100, 602, 2000f, 2f, 12, .4f), 200); assertEquals(0f, w.crown())
         for (i in 1..600) w.hear(Feel(200, 700L + i, i * 3f, 2f, 0, .4f), 200); assertEquals(1800f, w.crown(), .01f); assertFalse(w.tapped()); assertTrue(w.live)
     }
+    @Test fun `a watch app that was closed during a game never turns the crown backwards`() {
+        val w = Wrist(); w.hear(Feel(7, 1, 600f, 0f, 4, 1f, since = 50), 7); w.crown(); w.tapped(); w.hear(Feel.read(Feel(7, 2, 12f, 0f, 1, 1f, since = 90).write())!!, 7)
+        assertEquals(12f, w.crown()); assertTrue(w.tapped()); w.hear(Feel(7, 3, 20f, 0f, 1, 1f, since = 90), 7); assertEquals(8f, w.crown()); assertFalse(w.tapped())
+    }
     @Test fun `a phone app restored from a backup never reuses an answered request`() {
         val b = barn(0); val c = Care(eng); val saved = Outbox("a").write(); c.work(b, listOf(Outbox("a", saved).add(Do.CLEAN, "", 0)), 0); val again = Outbox("a", saved).add(Do.FEED, Food.BRISKET.name, 30); c.work(b, listOf(again), 30)
         assertEquals(Answer.DONE, b.done[again.id]!!.second); assertTrue(b.pet!!.grub > 25f)

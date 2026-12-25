@@ -22,6 +22,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.os.SystemClock
+import android.util.Log
 import android.view.Gravity
 import android.widget.FrameLayout
 import android.widget.ScrollView
@@ -39,6 +40,8 @@ import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.DataEventBuffer
 import com.google.android.gms.wearable.MessageEvent
 import com.google.android.gms.wearable.WearableListenerService
+import com.google.android.gms.tasks.Task
+import com.google.android.gms.tasks.Tasks
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
@@ -68,8 +71,8 @@ class Store(ctx: Context) {
         val e = sp.edit(); b.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) b.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k")
         e.putString("legacy", b.legacy).putString("done", b.doneText()).commit()
     }
-    /** An egg cannot work out. When the phone brings one out during a workout, the pal that leaves gets its minutes first. */
-    fun cool(was: Pet?, b: Barn) { if (sweatFrom == 0L || was == null || was === b.pet || b.pet?.stage != Stage.EGG) return; engine.workout(was, (sweatSeen - sweatFrom).coerceIn(0, 600).toInt()); sweat(0, 0) }
+    /** When the phone brings out another pal, the one that leaves gets its workout minutes first if the workout cannot go on: an egg cannot run, and one left open for three hours is long over. */
+    fun cool(was: Pet?, b: Barn) { if (sweatFrom == 0L || was == null || was === b.pet || b.pet?.stage != Stage.EGG && System.currentTimeMillis() / 60_000 - sweatSeen <= 180) return; engine.workout(was, (sweatSeen - sweatFrom).coerceIn(0, 600).toInt()); sweat(0, 0) }
     /** True once a phone's requests have been heard. Until then nothing is ever sent. */
     var paired: Boolean get() = sp.getBoolean("paired", false); set(v) { if (!frozen) sp.edit().putBoolean("paired", v).apply() }
     /** The wild animals that live on the phone's ranch, as it last said. */
@@ -149,7 +152,7 @@ class MainActivity : Activity(), SensorEventListener {
         if (store.steps && allowed(Manifest.permission.ACTIVITY_RECOGNITION)) sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         if (view.mode == GameView.Mode.WORKOUT) pulse(true)
     }
-    override fun onPause() { super.onPause(); sensors.unregisterListener(this); view.hinted(); view.pause(); if (store.hollers && !store.frozen) Hollers.schedule(this, store); Phone.report(this) }
+    override fun onPause() { super.onPause(); sensors.unregisterListener(this); view.hinted(); view.pause(); if (store.hollers && !store.frozen) Hollers.schedule(this, store); Phone.report(this, true) }
 
     // ---- sensors ----
     fun tiltOn(on: Boolean) {
@@ -251,16 +254,18 @@ object Phone {
             // The same as when the app is opened and left: the old alert is out of date, and the next one is worked out again.
             if (v?.running != true) { c.getSystemService(NotificationManager::class.java).cancel(1); if (s.hollers) Hollers.schedule(c, s) }
         }
-        if (first || asks.isNotEmpty()) report(c)
+        if (first || asks.isNotEmpty()) report(c, true)
     }
 
     private var toldAt = 0L; private var due = false
-    /** Leaves the phone a fresh copy of the pals, at most one every two seconds. One that comes too soon waits, so the last change always gets there. */
-    fun report(c: Context) {
-        val v = screen; val s = v?.store ?: Store(c); if (due || s.frozen || !s.paired) return
-        val a = c.applicationContext; val t = SystemClock.elapsedRealtime(); val wait = if (toldAt == 0L) 0 else toldAt + GAP - t
+    /** The report on its way out, so a service that is about to end can wait for it. */
+    @Volatile var sent: Task<*>? = null; private set
+    /** Leaves the phone a fresh copy of the pals, at most one every two seconds. One that comes too soon waits, so the last change always gets there. Answers, and the last word before the app closes, go `now`: nothing may run here later. */
+    fun report(c: Context, now: Boolean = false) {
+        val v = screen; val s = v?.store ?: Store(c); if (due && !now || s.frozen || !s.paired) return
+        val a = c.applicationContext; val t = SystemClock.elapsedRealtime(); val wait = if (now || toldAt == 0L) 0 else toldAt + GAP - t
         if (wait > 0) { due = true; main.postDelayed({ due = false; report(a) }, wait); return }
-        toldAt = t; air(a).publish(Paths.REPORT, Report.of(if (v != null) s.barn(v.pet) else s.barn(), s.nextSeq(), System.currentTimeMillis() / 60_000).write())
+        toldAt = t; sent = air(a).publish(Paths.REPORT, Report.of(if (v != null) s.barn(v.pet) else s.barn(), s.nextSeq(), System.currentTimeMillis() / 60_000).write())
     }
 
     /** Sends the wrist's side of a game. It never holds a heart rate. */
@@ -285,6 +290,7 @@ class PhoneService : WearableListenerService() {
             val text = String(e.dataItem.data ?: continue); val over = CountDownLatch(1)
             // Waits until it is done and saved, because Android may close the app once this returns.
             main.post { try { Phone.asked(this, text) } finally { over.countDown() } }; over.await(5, TimeUnit.SECONDS)
+            try { Phone.sent?.let { Tasks.await(it, 3, TimeUnit.SECONDS) } } catch (e: Exception) { Log.w("Pals", "Answer still on its way: ${e.message}") }
         }
     }
     override fun onMessageReceived(e: MessageEvent) {

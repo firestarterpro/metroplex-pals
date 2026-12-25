@@ -274,9 +274,9 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val got = new.mapNotNull { a -> b.done[a.id]?.second?.takeIf { it in SHOWN }?.let { a to it } }; if (got.isEmpty()) return
         val left = got.any { it.first.act == Do.RIDE && it.second == Answer.DONE }
         if (p !== was) {
-            // Whatever is open belongs to the pal that left. Only a workout goes on with the new one, unless that is an egg.
-            fresh(); missed.clear(); if (p.stage == Stage.EGG) sweatFrom = 0
-            if (mode != Mode.HOME && mode != Mode.ALONG && (mode != Mode.WORKOUT || p.stage == Stage.EGG)) { go(Mode.HOME); crownRest = ms + 1500 }
+            // Whatever is open belongs to the pal that left. Only a workout goes on with the new one, unless that is an egg or the workout was long over.
+            fresh(); missed.clear(); if (p.stage == Stage.EGG || store.sweatFrom == 0L) sweatFrom = 0
+            if (mode != Mode.HOME && mode != Mode.ALONG && (mode != Mode.WORKOUT || sweatFrom == 0L)) { go(Mode.HOME); crownRest = ms + 1500 }
         } else if (mode == Mode.MENU || mode == Mode.STATS || mode == Mode.RIDE && left) { go(Mode.HOME); crownRest = ms + 1500 }
         // Nothing buzzes or talks over a game. The ring around the edge moves all the same.
         if (!running || mode == Mode.GAME || mode == Mode.ALONG) return
@@ -313,7 +313,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     /** The game the player backed out of here. It does not pull them in again. */
     private var quitGame = 0L
     /** Totals since the game began, so a lost message costs nothing. */
-    private var crown = 0f; private var taps = 0; private var feltAt = 0L
+    private var crown = 0f; private var taps = 0; private var since = 0L; private var feltAt = 0L
     /** How still the hand is, read from the motion sensor and never from the heart. */
     var still = Still(); private set
     private var near = 0f; private var who = ""; private var pulse = 0f; private var lope = 0f; private var hitAt = 0L; private var friend = ""; private var friendAt = 0L
@@ -323,13 +323,14 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         if (was != null && (s.game == was.game && s.seq <= was.seq || s.game < was.game && m - senseAt < QUIET)) return
         sense = s; senseAt = m
         if (s.scene == Outing.NONE) { if (mode == Mode.ALONG) leaveAlong(); return }
-        if (mode != Mode.ALONG) { if ((mode == Mode.HOME || mode == Mode.MENU) && pet != null && s.game != quitGame) join(s); return }
+        // What just happened here is shown first: a score, workout minutes, a new pal. The next message joins.
+        if (mode != Mode.ALONG) { if ((mode == Mode.HOME || mode == Mode.MENU) && pet != null && s.game != quitGame && m > saidUntil && m > partyUntil) join(s); return }
         if (was == null || s.game != was.game) { join(s); return }
         if (s.hits > was.hits) { hitAt = m; host.buzz(s.buzz) }
         if (s.friend != was.friend && s.friend.isNotEmpty()) { friend = s.friend; friendAt = m }
     }
     private fun join(s: Sense) {
-        val f = Phone.felt?.takeIf { it.game == s.game }; crown = f?.crown ?: 0f; taps = f?.taps ?: 0; feltAt = 0; still = Still(); near = 0f; who = s.who; pulse = 0f; lope = 0f; hitAt = 0; friendAt = 0
+        val f = Phone.felt?.takeIf { it.game == s.game }; crown = f?.crown ?: 0f; taps = f?.taps ?: 0; since = f?.since ?: System.currentTimeMillis(); feltAt = 0; still = Still(); near = 0f; who = s.who; pulse = 0f; lope = 0f; hitAt = 0; friendAt = 0
         go(Mode.ALONG); say(Pocket(words.lang).play(s.scene), 3200); host.buzz(Buzz.TICK)
     }
     private fun leaveAlong() { go(Mode.HOME); crownRest = ms + 1500 }
@@ -362,24 +363,25 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         if (s.scene == Outing.EXPLORE) Along.calm(o, still.calm) else Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, if (s.scene == Outing.DASH) s.near else p.commute / 100, p.zone, t) // In the dash the bottom of the ring is the boost.
         feel(s, m)
     }
-    /** Tells the phone what the wrist is doing: at most twenty times a second, and now and then when nothing moves so it knows the watch is there. */
+    /** Tells the phone what the wrist is doing: ten times a second at most, twenty while tilting steers, and now and then when nothing moves so it knows the watch is there. */
     private fun feel(s: Sense, m: Long) {
         val was = Phone.felt?.takeIf { it.game == s.game }; val calm = still.calm
         val moved = was == null || crown != was.crown || taps != was.taps || abs(tilt - was.tilt) > .12f || abs(calm - was.calm) > .02f
-        if (m - feltAt < if (moved) 50 else 350) return
-        feltAt = m; Phone.feel(host, Feel(s.game, maxOf((was?.seq ?: 0) + 1, System.currentTimeMillis()), crown, tilt, taps, calm))
+        if (m - feltAt < if (!moved) 350 else if (s.scene == Outing.ARCADE) 50 else 100) return
+        feltAt = m; Phone.feel(host, Feel(s.game, maxOf((was?.seq ?: 0) + 1, System.currentTimeMillis()), crown, tilt, taps, calm, since))
     }
     /** Degrees the crown turns for one unit of scroll. The watch itself says how many units make a radian. One that does not say is taken to click every 15 degrees, as bezels do. */
     private fun degrees(e: MotionEvent): Float { val r = e.device?.getMotionRange(MotionEvent.AXIS_SCROLL, InputDevice.SOURCE_ROTARY_ENCODER)?.resolution ?: 0f; return (if (r > 0f) 180 / PI.toFloat() / r else 0f).let { if (it in 1f..120f) it else 15f } }
-    /** Pictures of the wild animals, unpacked when they are first needed. */
+    /** Pictures of the wild animals. Each is unpacked in the background when it is first needed, and appears a moment later. */
     private val art = object : Art {
-        private val got = HashMap<String, Strip?>()
+        private val got = HashMap<String, Strip?>(); private val busy = HashSet<String>()
         override fun strip(id: String): Strip? {
-            if (got.size > 12 && id !in got) got.clear()
-            return got.getOrPut(id) {
-                val cut = Wild.strips[id] ?: return@getOrPut null; val b = Wild.picture(id)?.use { BitmapFactory.decodeStream(it) } ?: return@getOrPut null
-                Strip(Px(b.width, b.height).also { x -> b.getPixels(x.a, 0, b.width, 0, 0, b.width, b.height); for (i in x.a.indices) x.a[i] = if (x.a[i] ushr 24 > 100) rgb(x.a[i]) else 0 }, cut)
-            }
+            if (id in got || !busy.add(id)) return got[id]
+            unpack.execute { val s = open(id); post { if (got.size > 12) got.clear(); got[id] = s; busy -= id } }; return null
+        }
+        private fun open(id: String): Strip? {
+            val cut = Wild.strips[id] ?: return null; val b = Wild.picture(id)?.use { BitmapFactory.decodeStream(it) } ?: return null
+            return Strip(Px(b.width, b.height).also { x -> b.getPixels(x.a, 0, b.width, 0, 0, b.width, b.height); for (i in x.a.indices) x.a[i] = if (x.a[i] ushr 24 > 100) rgb(x.a[i]) else 0 }, cut)
         }
     }
 
@@ -502,6 +504,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     // ---- frames ----
     private fun sleeping(p: Pet) = p.asleep || (night && ms > awakeUntil && !eng.clockedIn(p, now))
 
+    private val nextFrame = Runnable { invalidate() }
     override fun onDraw(c: Canvas) {
         val m = ms; val dt = if (lastFrame == 0L) .03f else ((m - lastFrame) / 1000f).coerceAtMost(.2f); lastFrame = m; val t = (m % 3_600_000) / 1000f
         pet?.let { p -> if (m > tickAt) { tickAt = m + 5000; val news = missed + eng.tick(p, now); missed.clear(); hear(news); greet() } }; share(m)
@@ -513,7 +516,9 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
         words(c, p, t)
-        if (running) postInvalidateDelayed(if (mode == Mode.GAME || mode == Mode.RIDE || mode == Mode.WORKOUT || mode == Mode.ALONG || abs(slide) > .05f) 33 else 70)
+        // One booking at a time, or every interruption would leave one more loop running. Fast scenes count the drawing time in; calm ones rest after it, to save the battery.
+        val quick = mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f || mode == Mode.WORKOUT && dash.whirl || mode == Mode.ALONG && sense?.scene != Outing.EXPLORE
+        removeCallbacks(nextFrame); if (running) postDelayed(nextFrame, if (quick) (33 - (ms - m)).coerceAtLeast(1) else if (mode == Mode.WORKOUT || mode == Mode.ALONG) 33 else 70)
     }
 
     private fun resBmp(name: String): Bitmap? {
@@ -759,6 +764,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         /** With no word from the phone for this long, its game is taken to be over. */
         const val QUIET = 6000L
         const val HOP = 2800L
+        val unpack: java.util.concurrent.Executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "Pals pictures").apply { isDaemon = true } }
         /** Answers worth showing here. The rest changed nothing and are the phone's to explain. */
         val SHOWN = setOf(Answer.DONE, Answer.FULL, Answer.WONT, Answer.TIDY, Answer.GOOD, Answer.WELL)
     }

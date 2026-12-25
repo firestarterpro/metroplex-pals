@@ -3,6 +3,7 @@ package com.firestarterpro.metroplexpals
 import android.content.Context
 import android.net.Uri
 import android.util.Log
+import com.google.android.gms.tasks.Task
 import com.google.android.gms.wearable.DataClient
 import com.google.android.gms.wearable.DataEvent
 import com.google.android.gms.wearable.MessageClient
@@ -20,7 +21,7 @@ class Air(c: Context) {
 
     fun find(done: (Boolean) -> Unit = {}) { nodes.connectedNodes.addOnSuccessListener { l -> val n = l.firstOrNull { it.isNearby } ?: l.firstOrNull(); peer = n?.id; near = n?.isNearby == true; done(n != null) }.addOnFailureListener { Log.w("Pals", "No watch link: ${it.message}"); peer = null; done(false) } }
     /** Leaves something for the other device. It arrives now, or whenever the two next meet, and only the newest is kept. */
-    fun publish(path: String, text: String) { data.putDataItem(PutDataRequest.create(path).apply { setData(text.toByteArray()) }.setUrgent()).addOnFailureListener { Log.w("Pals", "Not published: ${it.message}") } }
+    fun publish(path: String, text: String): Task<*> = data.putDataItem(PutDataRequest.create(path).apply { setData(text.toByteArray()) }.setUrgent()).addOnFailureListener { Log.w("Pals", "Not published: ${it.message}") }
     /** The newest thing the other device left at `path`, even if it is out of reach now. `end` comes last, whether there was anything or not. */
     fun read(path: String, end: () -> Unit = {}, done: (String) -> Unit) { data.getDataItems(Uri.parse("wear://*$path")).addOnSuccessListener { b -> try { for (i in b) i.data?.let { done(String(it)) } } finally { b.release() } }.addOnFailureListener { Log.w("Pals", "Nothing read: ${it.message}") }.addOnCompleteListener { end() } }
     /** Sends something that only matters now. It may get lost. */

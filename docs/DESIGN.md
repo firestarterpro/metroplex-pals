@@ -12,6 +12,8 @@ Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief
 | Watch face | Seen more often, but too limited for play |
 
 ## How it fits together
+Everything in `core/` is plain Kotlin with no Android code, so it is tested and previewed on a PC. The last three rows are the Android parts. Why there are three games in one world is in [the one-world design](superpowers/specs/2026-12-25-one-world-design.md).
+
 | File | Job |
 | --- | --- |
 | `Pet.kt` | The rules: hunger, growth, events, talents and saving |
@@ -22,9 +24,12 @@ Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief
 | `Workout.kt` | The heartbeat, the cartoon speed and boosts made from pulse and steps, and noticing a brisk walk |
 | `Speed.kt` | Drawing the speed: smeared scenery, streaks, dust, flames, ribbons and the boost bar |
 | `Scenes.kt`, `Icons.kt`, `Words.kt` | Places, pictures and all the text |
-| `GameView.kt`, `MainActivity.kt` | The only Android parts: screen, touch, crown, sensors, sound and alerts |
-
-Everything except the last row uses no Android code, so it is tested and previewed on a PC.
+| `Care.kt`, `Link.kt`, `Passport.kt` | Requests that count once, what the watch and phone say to each other, and the code that carries progress to the website |
+| `Wide.kt`, `Explore.kt`, `Trail.kt`, `Sprint.kt` | The phone's three wide games |
+| `Yard.kt`, `Wild.kt`, `Strip.kt`, `Pocket.kt` | The phone's ranch, the 89 wild animals, picture sheets, and the phone's words |
+| `app/`: `GameView.kt`, `MainActivity.kt`, `Along.kt` | The watch: screen, touch, crown, sensors, alerts, and what it shows while you play on the phone |
+| `phone/`: `PhoneView.kt`, `PhoneActivity.kt`, `Kit.kt` | The phone: screens, touch, sensors, and the wood and paper frames |
+| `shared/`: `Hands.kt`, `Air.kt` | Sound, touch and the link, used by both |
 
 ## Changed from the brief, and why
 - **Steps** are a bonus. Time, Clock In, the mini-games and the crown move the commute.
@@ -59,3 +64,15 @@ Everything except the last row uses no Android code, so it is tested and preview
 - **What still follows the heart:** the heart picture and the pal's bounce. The wheels turn at their own speed.
 - **Steps in a workout** come from the watch's step detector, which reports each step as it happens. They are asked for together with heart rate, and never saved.
 - **On a phone** the app is the same one, square in the middle of the screen with round edges. Touch stands in for the crown, and spotting workouts is hidden because only a watch can do it. This is not the companion app: nothing is shared between the phone and the watch yet.
+
+## Version 0.6.0: one world
+**Why:** the owner wants the watch, a phone app and their jungle game in the browser to share a world, with everything open so each game can be tried in full.
+
+- **Heart rate stays on the watch.** The first plan sent the current beats per minute to the phone during a game. How still your hand is does the same job in Critter Watch, needs no permission, and never rewards a fast pulse.
+- **A lost message costs nothing.** During a game both sides send totals and states, never single events, so the next message makes up for a lost one.
+- **Requests say what is wanted,** not "switch it". "Focus off" that arrives late leaves focus off.
+- **Workout totals are not sent,** because the phone has no use for them.
+- **Critter Watch:** creeping on while an animal looks up startles it; freezing never does. A shaky hand only matters while you move, so it can be played on a bus. Animals keep to their own part of the forest and never follow. Water animals have a pool.
+- **Trail Drive** gets quicker as it goes. A person who pays attention brings home 9 of 10 or more in simulated drives, riding without the rope about 6, and doing nothing 2.
+- **The phone's own steps** drive Downtown Dash through the motion sensor, so no permission is needed.
+- **Backups:** request ids hold the time, so a phone app restored from a backup never reuses one that was already answered.

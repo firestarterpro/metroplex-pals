@@ -65,7 +65,7 @@ class Explore(val place: Place, val pal: Species, val book: Book, w: Int, h: Int
         if (covered) noise *= .35f
         scent = max(0f, scent - dt); sniffed = max(0f, sniffed - dt); called = max(0f, called - dt)
         if (r.act && sniffed <= 0f) { scent = 6f; sniffed = 1.5f; buzz(Buzz.SOFT); if (beasts.none { !it.known }) says += Say("Nobody new 'round here", "Nobody new here", "Nadie nuevo por aquí") }
-        if (r.call && called <= 0f) { called = 2f; sounds += Animals.of(pal).voice; for (b in beasts) if (far(b) < 150 && b.act == Act.CALM) if (b.known) { b.right = x > b.x; if (b.up == 0f && !b.wet) b.goal = x } else if (pal.trait != Trait.SONGBIRD) b.wary = min(1f, b.wary + .3f) else b.wary = 0f }
+        if (r.call && called <= 0f) { called = 2f; sounds += Animals.of(pal).voice; for (b in beasts) if (far(b) < 150 && b.act == Act.CALM) if (b.known) { b.right = x > b.x; if (b.up == 0f && !b.wet || b.w.spot == Spot.AIR) b.goal = x } else if (pal.trait != Trait.SONGBIRD) b.wary = min(1f, b.wary + .3f) else b.wary = 0f }
         for (b in beasts) mind(b, dt, r)
         val to = (x - w * .42f + (if (left) -22 else 22)).coerceIn(0f, len - w); cam += (to - cam) * min(1f, dt * 3.5f)
     }

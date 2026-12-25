@@ -3,7 +3,8 @@
 Ideas for Metroplex Pals, most useful first. Nothing here is promised.
 
 ## Next
-- **Phone companion** that plays with the watch in real time. The prompt to build it is ready: [prompts/phone-companion.md](prompts/phone-companion.md).
+- **What unlocks what.** Everything is open while the games are being tried. Playing in one place should open things you can see in the others: watch, phone and browser. See [the one-world design](superpowers/specs/2026-12-25-one-world-design.md).
+- **More phone games:** The Spread (two phones or a card table on one), Postcards, and Night Echo.
 - **Play Store release**, so installing takes one tap.
 - **Mind Reader:** a magic trick where your pal "guesses" the card someone picked.
 - **Wizard Wrist:** flick your wrist, your pal casts a spell, and your computer does something. The watch acts as a Bluetooth controller.
@@ -16,7 +17,6 @@ Ideas for Metroplex Pals, most useful first. Nothing here is promised.
 - A mockingbird that copies the other pals.
 
 ## New ideas
-- **Play in a browser**, for people without a Wear OS watch. The rules, art and games use no Android code, which should make this much easier.
 - **Tile and watch face** with your pal on them.
 - **Viewer-designed pal number eleven.**
 - **Sticker and GIF pack** made straight from the drawing code.
