@@ -110,7 +110,7 @@ Needs JDK 17 and Android SDK 36.
 | `shared/` | Sound, touch and the link between the two |
 
 - `./gradlew :core:test` checks the rules, plays every game and draws the art. `python tools/previews.py` turns the art into PNG files.
-- `./gradlew :app:assembleDebug :phone:assembleDebug` makes **Wild Ellum Demo** for the watch and the phone. It installs beside the real app, so your own pals are safe.
+- `./gradlew :app:assembleDebug :phone:assembleDebug` makes **Ellum Demo** for the watch and the phone. It installs beside the real app, so your own pals are safe.
 - `./gradlew :app:assembleRelease :phone:assembleRelease` makes the apps to share. Without the signing key they are left unsigned.
 
 What's next is in [the roadmap](docs/ROADMAP.md).
