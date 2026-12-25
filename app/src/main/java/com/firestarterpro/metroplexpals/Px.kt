@@ -16,6 +16,16 @@ fun mix(a: Int, b: Int, t: Float): Int {
     return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
 }
 
+/** Turns a picture into a canvas trimmed to what can be seen. `argb` is row by row. */
+fun cut(argb: IntArray, w: Int, h: Int): Px {
+    fun on(x: Int, y: Int) = (argb[y * w + x] ushr 24) > 100
+    val xs = (0 until w).filter { x -> (0 until h).any { on(x, it) } }; val ys = (0 until h).filter { y -> (0 until w).any { on(it, y) } }
+    if (xs.isEmpty()) return Px(1, 1)
+    val o = Px(xs.last() - xs.first() + 1, ys.last() - ys.first() + 1)
+    for (y in 0 until o.h) for (x in 0 until o.w) if (on(x + xs.first(), y + ys.first())) o.p(x, y, rgb(argb[(y + ys.first()) * w + x + xs.first()] and 0xFFFFFF))
+    return o
+}
+
 /** A tiny pixel canvas. 0 means see-through. Pure Kotlin, so the same art can be previewed on a PC. */
 class Px(val w: Int, val h: Int) {
     val a = IntArray(w * h)

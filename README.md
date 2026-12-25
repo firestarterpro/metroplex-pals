@@ -7,9 +7,11 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 - **Ten pals**, each with its own voice, trick, favorite food, talent and mini-game. Swap between them any time; the ones you leave wait for you and never go hungry.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
-- **24-hour & seasonal rotation:** day/night backdrops plus 12 offline holiday and seasonal promo windows, crisp pixel-art icons, and custom celebration & holiday audio stingers.
+- **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
+- **Holiday scenery is up to you:** evenings in season, all day, never, or one favorite season for good. An alert can tell you when each season starts.
+- **Work out together.** Your pal runs in time with your heartbeat, and the watch can offer to start when it notices you exercising.
 - **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
-- **No ads, no account, no internet permission.** Your pals are saved on the watch.
+- **No ads, no account, no internet permission.** Your pals are saved on the watch. Your heart rate is read only while a workout is open, and is never saved or sent.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
 
 ## The pals
@@ -29,6 +31,20 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 
 ![The ten mini-games on the watch](docs/img/games.png)
 
+## Your choices
+
+![Ten screens from the watch: starting with a grown pal, a bat in headphones, holiday scenery, two workouts and more](docs/img/choices.png)
+
+| Where | What you can choose |
+| --- | --- |
+| Swap Pals | Which pal is out. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
+| Play | Any of the seven games. The pal's own game comes first |
+| Style | Age and look, hats, scenery, time of day, weather. Dressing up never changes a pal's real age or how it grows |
+| Work out | A workout together. Swipe right to finish. It keeps counting while the screen is off |
+| Settings | Season alerts, workout spotting, the step bonus, vibration, sound and language. Anything that needs a permission asks when you turn it on |
+
+Workouts and steps are only ever a bonus. Your pal does just as well if you play sitting down, and nothing here is health advice.
+
 ## Controls
 
 | Do this | To |
@@ -36,7 +52,7 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 | Turn the crown or swipe up | Open the menu |
 | Tap | Pet it, or choose in a menu |
 | Hold | Clock In: a 25-minute focus session that moves the commute halfway |
-| Swipe across | Clean up |
+| Swipe across | Clean up, or move through choices |
 | Tilt, crown, drag or tap | Play the mini-games |
 
 ## Install

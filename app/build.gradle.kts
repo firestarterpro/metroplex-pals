@@ -13,8 +13,8 @@ android {
         applicationId = "com.firestarterpro.metroplexpals"
         minSdk = 30
         targetSdk = 36
-        versionCode = 3
-        versionName = "0.3.0"
+        versionCode = 4
+        versionName = "0.4.0"
     }
     if (signing.isNotEmpty()) signingConfigs { create("share") { storeFile = file(signing.getProperty("storeFile")); storePassword = signing.getProperty("password"); keyAlias = "pals"; keyPassword = signing.getProperty("password") } }
     // The test build installs beside the real app, so trying things out never touches a real pet.
@@ -23,4 +23,9 @@ android {
     testOptions { unitTests.all { it.maxParallelForks = 3 } }
     kotlinOptions { jvmTarget = "17" }
 }
-dependencies { testImplementation("junit:junit:4.13.2") }
+dependencies {
+    // Tells the app when the watch thinks a workout is going on. Works offline.
+    implementation("androidx.health:health-services-client:1.1.0")
+    compileOnly("com.google.guava:guava:32.0.1-android") // Already inside the line above; the compiler only needs to see it.
+    testImplementation("junit:junit:4.13.2")
+}

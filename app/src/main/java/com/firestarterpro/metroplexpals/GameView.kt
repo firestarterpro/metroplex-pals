@@ -21,8 +21,10 @@ import kotlin.random.Random
 /** The whole game screen: one pixel picture scaled up, with sharp text on top. */
 @SuppressLint("ViewConstructor")
 class GameView(private val host: MainActivity, private val store: Store) : View(host) {
-    enum class Mode { PICK, HOME, MENU, GAME, RIDE, STATS }
-    private class Item(val icon: Px, val label: String, val stay: Boolean = false, val res: String = "", val run: () -> Unit)
+    enum class Mode { PICK, HOME, MENU, GAME, RIDE, STATS, WORKOUT }
+    /** What the picture chooser is choosing. */
+    private enum class Ask { PAL, START, LOOK, HAT, SCENE }
+    private class Item(val icon: Px, val label: String, val stay: Boolean = false, val res: String = "", val note: String = "", val run: () -> Unit)
 
     private val n = Scenes.N
     private val o = Px(n, n)
@@ -38,15 +40,19 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     var pet: Pet? = store.load()
     var words = Words(store.lang)
     var mode = if (pet == null) Mode.PICK else Mode.HOME
-    var demoHour: Float? = null
+    var demoHour: Float? = null; var demoDay: Int? = null; var demoBpm = 0
+    var scenery = store.scenery; var light = store.light
 
-    private var items = listOf<Item>(); private var at = 0; private var root = true; private var slide = 0f
+    private var items = listOf<Item>(); private var at = 0; private var slide = 0f
+    /** Where back goes from a menu inside a menu, and how to draw the open menu again after something in it changed. */
+    private var up: (() -> Unit)? = null; private var again: (Int) -> Unit = {}; private var rootAt = 0
+    private var ask = Ask.PAL; private var askFor = Species.ARMADILLO
     private var sure = false
     private var said = ""; private var saidUntil = 0L
     private var trickAt = 0L; private var chewUntil = 0L; private var eating: Px? = null; private var sweepAt = 0L; private var partyUntil = 0L; private var awakeUntil = 0L
     private var px = 56f; private var goal = 56f; private var goalAt = 0L; private var left = false
     private var lookX = 0; private var lookY = 0; private var lookUntil = 0L
-    private var game: MiniGame? = null; private val moves = Moves(); var tilt = 0f
+    private var playing = Games.CATCH; private var game: MiniGame? = null; private val moves = Moves(); var tilt = 0f
     private var actAt = 0L; private val actFor = 3600L
     /** Debug builds only: let the game play itself, or hold a pet at one point of its own act. */
     var autoplay = false; var demoAct = -1f
@@ -59,71 +65,113 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     private val ms get() = SystemClock.elapsedRealtime()
     private val now get() = System.currentTimeMillis() / 60_000
-    private val hour: Float get() = demoHour ?: Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) + it.get(Calendar.MINUTE) / 60f }
-    private val night get() = hour >= 22 || hour < 6
+    private val clock: Float get() = demoHour ?: Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) + it.get(Calendar.MINUTE) / 60f }
+    /** The hour the scenery shows, which the player can hold still. Pals sleep by the real clock. */
+    private val hour: Float get() = light.hour ?: clock
+    private val night get() = clock >= 22 || clock < 6
+    /** Today as month * 100 + day. */
+    private val today: Int get() = demoDay ?: Calendar.getInstance().let { (it.get(Calendar.MONTH) + 1) * 100 + it.get(Calendar.DAY_OF_MONTH) }
 
-    fun resume() { running = true; tickAt = 0; lastFrame = 0; requestFocus(); invalidate() }
-    fun pause() { running = false; if (mode == Mode.GAME) go(Mode.HOME); pet?.let { store.save(it) } }
+    fun resume() { running = true; tickAt = 0; lastFrame = 0; requestFocus(); rejoin(); invalidate() }
+    fun pause() { running = false; if (mode == Mode.GAME) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) } }
+    /** Says once that a new season has begun, when nothing else is being said. */
+    private fun greet() {
+        if (store.frozen || mode != Mode.HOME || ms < saidUntil) return
+        val s = Season.on(today) ?: return; val key = Season.key(today, Calendar.getInstance().get(Calendar.YEAR)) ?: return
+        if (store.firstSight(key) && (store.seasons || scenery.show == Show.EVENINGS || scenery.show == Show.ALL_DAY)) say(words.seasonHere(s), 4500)
+    }
     fun say(s: String, forMs: Long = 2600) { said = s; saidUntil = ms + forMs }
 
     private fun go(m: Mode) {
-        mode = m; keepScreenOn = m == Mode.GAME || m == Mode.RIDE; host.tiltOn(m == Mode.GAME); host.backTrap(m != Mode.HOME && !(m == Mode.PICK && pet == null))
+        mode = m; keepScreenOn = m == Mode.GAME || m == Mode.RIDE; host.tiltOn(m == Mode.GAME); host.pulse(m == Mode.WORKOUT); host.backTrap(m != Mode.HOME && !(m == Mode.PICK && ask == Ask.PAL && pet == null))
         sure = false; crownSum = 0f; slide = 0f
     }
     /** One step back. False when there is nowhere left to go. */
     fun back(): Boolean = when (mode) {
-        Mode.MENU -> { if (root) go(Mode.HOME) else openMenu(); true }
+        Mode.MENU -> { up?.invoke() ?: go(Mode.HOME); true }
+        Mode.WORKOUT -> { endWorkout(); true }
         Mode.GAME, Mode.STATS, Mode.RIDE -> { go(Mode.HOME); true }
-        Mode.PICK -> if (pet != null) { go(Mode.HOME); true } else false
+        Mode.PICK -> when {
+            ask == Ask.START -> { chooser(Ask.PAL, askFor.ordinal); true }
+            ask != Ask.PAL -> { openStyle(ask.ordinal - Ask.LOOK.ordinal); true }
+            pet != null -> { go(Mode.HOME); true }
+            else -> false
+        }
         else -> false
     }
 
     // ---- menus ----
+    private fun open(list: List<Item>, start: Int, parent: (() -> Unit)?, redo: (Int) -> Unit) { items = list; at = start; up = parent; again = redo; slide = 0f; sure = false; if (mode != Mode.MENU) go(Mode.MENU) }
+    private val toRoot = { openMenu(rootAt) }
     private fun openMenu(start: Int = 0) {
-        val p = pet ?: return; val z = p.zone; root = true; at = start
-        items = listOf(
+        val p = pet ?: return; val z = p.zone; rootAt = start
+        open(listOf(
             Item(Icons.feed, words.feed(z), true, "icon_taco") { openFood() },
-            Item(Icons.play, words.play(z), res = "icon_beach_ball") { startGame() },
+            Item(Icons.play, words.play(z), true, "icon_beach_ball") { openGames() },
             Item(Icons.train, words.ride(z.other), res = "icon_commuter_train") { startRide() },
+            Item(Icons.boot, words.workout(z), true, "icon_step_bonus_shoe") { host.workout() },
             Item(Icons.clean, words.clean(z), res = "icon_sparkling_broom") { clean() },
             if (p.asleep) Item(Icons.wake, words.wake(), res = "icon_wakeup_sun") { p.asleep = false; awake(); host.buzz(Buzz.TICK) } else Item(Icons.sleep, words.sleep(z), res = "icon_sleep_moon") { p.asleep = true; awakeUntil = 0; host.buzz(Buzz.SOFT) },
             Item(Icons.focus, words.focus(z), res = "icon_laptop") { clockIn() },
             Item(Icons.manners, words.discipline(z), res = "icon_megaphone") { awake(); if (eng.callDown(p)) { say(words.thanks()); trickAt = ms } else say(words.noNeed()); host.buzz(Buzz.THUD) },
             Item(Icons.health, words.health(z), res = "icon_health_heart") { awake(); if (eng.cure(p)) { partyUntil = ms + 1500; say(words.thanks()) } else say(words.healthy()); host.buzz(Buzz.HEART) },
-            Item(Icons.paw, words.swap(), true, "icon_paw_print") { at = p.species.ordinal; go(Mode.PICK) },
+            Item(Icons.paw, words.swap(), true, "icon_paw_print") { chooser(Ask.PAL, p.species.ordinal) },
+            Item(Icons.gear, words.style(), true, "acc_explorer_hat") { openStyle() },
             Item(Icons.stats, words.stats(), true, "icon_bar_chart") { go(Mode.STATS) },
-            Item(Icons.gear, words.settings(), true, "icon_settings_gear") { openSettings() })
-        go(Mode.MENU)
+            Item(Icons.gear, words.settings(), true, "icon_settings_gear") { openSettings() }), start, null, ::openMenu)
     }
     private fun foodRes(f: Food) = when (f) {
         Food.BREAKFAST_TACO -> "icon_taco"; Food.KOLACHE -> "icon_berry_pie"; Food.BRISKET -> "icon_food_bbq_brisket"; Food.SWEET_TEA -> "icon_food_sweet_tea"
         Food.TRUCK_TACO -> "icon_taco"; Food.RAMEN -> "icon_ramen"; Food.CORNER_SNACK -> "icon_food_boba"; Food.COFFEE -> "icon_iced_coffee"
     }
-    private fun openFood() {
-        val p = pet ?: return; root = false; at = 0; slide = 0f
-        items = Food.entries.filter { it.zone == p.zone }.map { f -> Item(Icons.food[f]!!, words.food(f), res = foodRes(f)) { eat(f) } }
+    private fun openFood(start: Int = 0) {
+        val p = pet ?: return
+        open(Food.entries.filter { it.zone == p.zone }.map { f -> Item(Icons.food[f]!!, words.food(f), res = foodRes(f)) { eat(f) } }, start, toRoot, ::openFood)
     }
+    private fun gameRes(g: Games) = when (g) {
+        Games.CATCH -> "icon_taco"; Games.ECHO -> "icon_sleep_moon"; Games.RUN -> "icon_step_bonus_shoe"; Games.SONG -> "icon_music_note"
+        Games.POUNCE -> "icon_paw_print"; Games.BALANCE -> "icon_beach_ball"; Games.FREEZE -> "icon_gameday_foam_finger"
+    }
+    /** Every pal can play every game. Its own comes first. */
+    private fun openGames(start: Int = 0) {
+        val p = pet ?: return; val own = Animals.of(p.species).game
+        open((listOf(own) + (Games.entries - own)).map { g -> Item(Icons.play, words.game(g), res = gameRes(g), note = store.best(g).let { if (it > 0) words.best(it) else "" }) { startGame(g) } }, start, toRoot, ::openGames)
+    }
+    /** How the pal and its world look. None of this changes how it grows. The first three are in the order of [Ask]. */
+    private fun openStyle(start: Int = 0) {
+        val p = pet ?: return; val sky = eng.sky
+        open(listOf(
+            Item(Icons.egg, words.age(), true, "icon_spotted_egg", words.look(p.look, false)) { chooser(Ask.LOOK, p.look.ordinal) },
+            Item(Icons.gear, words.hats(), true, "acc_baseball_cap", words.of(p.hat.title)) { chooser(Ask.HAT, p.hat.ordinal) },
+            Item(Icons.ranch, words.scenery(), true, scenery.sample(today)?.icon ?: "icon_retire_barn", words.scenery(scenery)) { openScenery() },
+            Item(Icons.wake, words.light(), true, if (light == Light.NIGHT) "icon_sleep_moon" else "icon_wakeup_sun", words.light(light)) { light = Light.entries[(light.ordinal + 1) % Light.entries.size]; store.light = light; openStyle(3) },
+            Item(Icons.cloud, words.sky(), true, "", words.sky(sky)) { eng.sky = Weather.entries.getOrNull(if (sky == null) 0 else sky.ordinal + 1); store.saveSky(); openStyle(4) }), start, toRoot, ::openStyle)
+    }
+    fun openScenery() { if (pet != null && pet?.stage != Stage.EGG) chooser(Ask.SCENE, Scenery.all.indexOf(scenery)) }
     private fun openSettings(start: Int = 0) {
-        val p = pet ?: return; root = false; at = start; slide = 0f; sure = false
-        items = listOf(
+        val p = pet ?: return
+        open(listOf(
             Item(Icons.lang, words.lang.label, true, "icon_language_globe") { store.lang = Lang.entries[(store.lang.ordinal + 1) % Lang.entries.size]; words = Words(store.lang); openSettings(0) },
             Item(Icons.bell, words.hollers(store.hollers), true, "icon_notification_bell") { host.toggleHollers(); openSettings(1) },
-            Item(Icons.boot, words.stepsBonus(store.steps), true, "icon_step_bonus_shoe") { host.toggleSteps(); openSettings(2) },
-            Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(3) },
-            Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(4) },
+            Item(Icons.bell, words.seasonAlerts(store.seasons), true, "icon_winter_gift_box") { host.toggleSeasons(); openSettings(2) },
+            Item(Icons.boot, words.stepsBonus(store.steps), true, "icon_step_bonus_shoe") { host.toggleSteps(); openSettings(3) },
+            Item(Icons.health, words.spot(store.spot), true, "icon_health_heart") { host.toggleSpot(); openSettings(4) },
+            Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(5) },
+            Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(6) },
             if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true, "icon_retire_barn") { confirm { store.legacy = eng.retire(p); newEgg() } }
-            else Item(Icons.egg, words.startOver(), true, "icon_spotted_egg") { confirm { newEgg() } })
+            else Item(Icons.egg, words.startOver(), true, "icon_spotted_egg") { confirm { newEgg() } }), start, toRoot, ::openSettings)
     }
     /** Giving up a pet takes two taps. */
     private fun confirm(f: () -> Unit) { if (sure) { sure = false; f() } else { sure = true; host.buzz(Buzz.THUD) } }
-    private fun newEgg() { pet = null; store.clearPet(); at = 0; go(Mode.PICK) }
+    private fun newEgg() { pet = null; store.clearPet(); chooser(Ask.PAL, 0) }
     /** Debug builds only: opens a screen without touching the watch, so screenshots never send taps to a lock screen. */
-    fun demoOpen(s: String) {
+    fun demoOpen(s: String, pick: Int = 0) {
         keepScreenOn = true; val p = pet
-        when (s) { "game" -> startGame(); "ride" -> startRide(); "swap" -> { at = (p?.species?.ordinal ?: 0) + 1; go(Mode.PICK) }; "food" -> { openMenu(); openFood() }; "settings" -> { openMenu(); openSettings(4) }; "stats" -> go(Mode.STATS); "tap" -> tapPet(); "brisket" -> eat(Food.BRISKET); "love" -> p?.let { eat(it.species.ranchLove) } }
+        when (s) { "game" -> startGame(); "ride" -> startRide(); "swap" -> chooser(Ask.PAL, (p?.species?.ordinal ?: 0) + 1); "menu" -> openMenu(pick); "games" -> { openMenu(1); openGames(pick) }; "style" -> { openMenu(10); openStyle(pick) }; "look" -> chooser(Ask.LOOK, pick); "hats" -> chooser(Ask.HAT, pick); "scenery" -> chooser(Ask.SCENE, pick); "start" -> { askFor = p?.species ?: Species.LACY; chooser(Ask.START, pick) }; "workout" -> startWorkout()
+             "food" -> { openMenu(); openFood() }; "settings" -> { openMenu(); openSettings(pick) }; "stats" -> go(Mode.STATS); "tap" -> tapPet(); "brisket" -> eat(Food.BRISKET); "love" -> p?.let { eat(it.species.ranchLove) } }
         keepScreenOn = true
     }
-    fun refreshMenu() { if (mode == Mode.MENU && !root) openSettings(at) }
+    fun refreshMenu() { if (mode == Mode.MENU) again(at) }
 
     // ---- actions ----
     private fun awake() { awakeUntil = ms + 90_000 }
@@ -138,8 +186,43 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (eng.clockedIn(p, now)) p.clockInUntil = 0 else { eng.clockIn(p, now); say("${words.focus(p.zone)} · ${words.minutes(Engine.CLOCK_IN)}") }
         host.buzz(Buzz.HEART); store.save(p)
     }
-    private fun startGame() { val p = pet ?: return; p.asleep = false; awake(); moves.clear(); moves.held = false; game = MiniGame.of(p); go(Mode.GAME); say(words.gameHint(Animals.of(p.species).game), 2200) }
+    private fun startGame(g: Games? = null) {
+        val p = pet ?: return; p.asleep = false; awake(); moves.clear(); moves.held = false; playing = g ?: Animals.of(p.species).game
+        game = MiniGame.of(p, pick = playing).also { it.fit = hatOf(p); it.hat = hatPx(it.fit) }; go(Mode.GAME); say(words.gameHint(playing), 2200)
+    }
     private fun startRide() { driven = 0f; roll = 0f; clack = 0; pet?.let { it.asleep = false; it.clockInUntil = 0 }; awake(); go(Mode.RIDE); say(words.rideHint(), 2600) }
+
+    // ---- working out together ----
+    var heart = Heart(); private set
+    private var sweatFrom = 0L; private var brightUntil = 0L
+    /** `since` is when a workout that the watch spotted began, in epoch minutes, so its first minutes count too. */
+    fun startWorkout(since: Long = 0) {
+        val p = pet ?: return; if (p.stage == Stage.EGG) return
+        heart = Heart(); if (sweatFrom == 0L) sweatFrom = if (since in now - 60..now) since else now
+        store.sweat(sweatFrom, now); p.asleep = false; awake(); brightUntil = ms + 120_000; go(Mode.WORKOUT); say(words.workoutHint(), 3500); host.buzz(Buzz.HEART)
+    }
+    private fun endWorkout(end: Long = now) {
+        val min = (end - sweatFrom).coerceIn(0, 600).toInt(); sweatFrom = 0; store.sweat(0, 0); go(Mode.HOME); val p = pet ?: return
+        eng.workout(p, min); store.save(p); awake(); px = 56f; crownRest = ms + 1500; say(words.workedOut(min), 4000)
+        if (min > 0) { partyUntil = ms + 2600; host.buzz(Buzz.PARTY); host.sfx("sfx_level_up", Sfx.levelUp) }
+    }
+    /** A workout keeps counting while the screen is dark or the app is closed. One that was left alone for three hours ended when it was last seen. */
+    private fun rejoin() {
+        if (store.frozen) return
+        if (sweatFrom == 0L) sweatFrom = store.sweatFrom
+        if (sweatFrom == 0L) return
+        heart = Heart(); brightUntil = ms + 120_000; if (now - store.sweatSeen > 180) endWorkout(store.sweatSeen) else if (mode != Mode.WORKOUT) go(Mode.WORKOUT)
+    }
+    private fun workout(p: Pet, t: Float, dt: Float) {
+        if (demoBpm > 0) heart.hear(demoBpm); heart.frame(dt); keepScreenOn = ms < brightUntil; if (sweatFrom > 0) store.sweat(sweatFrom, now)
+        scene(p, t); roll += dt * heart.bpm * .42f; val dark = Scenes.dark(hour); val trick = (1 - (ms - trickAt) / 900f).coerceIn(0f, 1f)
+        val dust = mix(rgb(if (p.zone == Zone.RANCH) 0xE8D3A2 else 0xC9D2E6), rgb(0x101A4A), dark * .5f)
+        for (i in 0 until 9) { val x = 114 - (roll * (1 + i % 3 * .25f) + i * 41) % 130; o.rect(x.toInt(), 93 + i * 5 % 13, 5 + i % 3 * 3, 1, dust) }
+        critters.put(o, p.species, Pose(heart.step, if (trick > 0) Mood.HAPPY else Mood.OK, p.seenStage, p.seenPath, trick = trick, run = true, zone = p.zone, dark = dark, hat = hatPx(hatOf(p)), fit = hatOf(p)), 56f, 94)
+        Scenes.weather(o, t, eng.weather(p, now), 74); Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, p.commute / 100, p.zone, t)
+        val k = 1.5f + heart.thump * .8f; val c = rgb(0xFF4F6D); o.ell(38 - 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.ell(38 + 1.5f * k, 21f, 1.9f * k, 1.9f * k, c); o.poly(c, 38 - 3.2f * k, 21 + .7f * k, 38 + 3.2f * k, 21 + .7f * k, 38f, 21 + 4.4f * k)
+    }
+
     private fun tapEgg() {
         val p = pet ?: return; trickAt = ms; host.buzz(Buzz.TICK)
         if (eng.warm(p, now)) { say(words.hatched(), 3500); partyUntil = ms + 3000; awake(); host.buzz(Buzz.PARTY); host.sing(Animals.of(p.species).voice); store.save(p) }
@@ -175,12 +258,13 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         }
         return true
     }
-    private fun swipe(d: Int) { when (mode) { Mode.MENU, Mode.PICK -> if (d != 0) move(d); Mode.HOME -> if ((pet?.mess ?: 0) > 0) clean() else tapPet(); else -> {} } }
+    private fun swipe(d: Int) { when (mode) { Mode.MENU, Mode.PICK -> if (d != 0) move(d); Mode.HOME -> if ((pet?.mess ?: 0) > 0) clean() else tapPet(); Mode.WORKOUT -> if (d < 0) endWorkout(); else -> {} } }
     private fun tap(tx: Float = 57f, ty: Float = 57f) {
         when (mode) {
             Mode.HOME -> if (pet?.stage == Stage.EGG) tapEgg() else if (!tapBubble(tx, ty)) tapPet()
-            Mode.MENU -> { val i = items.getOrNull(at) ?: return; if (!i.stay) go(Mode.HOME); i.run(); pet?.let { store.save(it) } }
-            Mode.PICK -> choose(Species.entries[at.mod(Species.entries.size)])
+            Mode.WORKOUT -> { trickAt = ms; brightUntil = ms + 120_000; host.buzz(Buzz.TICK) }
+            Mode.MENU -> { val i = items.getOrNull(at) ?: return; if (up == null) rootAt = at; if (!i.stay) go(Mode.HOME); i.run(); pet?.let { store.save(it) } }
+            Mode.PICK -> choose(at.mod(choices))
             Mode.STATS -> go(Mode.HOME)
             else -> {}
         }
@@ -201,10 +285,22 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         }
         return true
     }
-    /** Brings out another pal, or an egg if there is none of that kind yet. The one that was out waits, unchanged, until it is picked again. */
-    private fun choose(k: Species) {
+    private val choices get() = when (ask) { Ask.PAL -> Species.entries.size; Ask.START, Ask.LOOK -> Look.entries.size; Ask.HAT -> Hat.entries.size; Ask.SCENE -> Scenery.all.size }
+    private fun chooser(a: Ask, start: Int) { ask = a; at = start; go(Mode.PICK) }
+    private fun choose(i: Int) {
+        when (ask) {
+            Ask.PAL -> { val k = Species.entries[i]; if (pet?.species == k || store.parked(k) != null) bring(k) else { askFor = k; host.buzz(Buzz.TICK); chooser(Ask.START, 0) }; return }
+            Ask.START -> { bring(askFor, Look.entries[i]); return }
+            Ask.LOOK -> pet?.look = Look.entries[i]
+            Ask.HAT -> pet?.hat = Hat.entries[i]
+            Ask.SCENE -> { scenery = Scenery.all[i]; store.scenery = scenery }
+        }
+        pet?.let { store.save(it) }; awake(); trickAt = ms; host.buzz(Buzz.HEART); go(Mode.HOME)
+    }
+    /** Brings out another pal, or a new one if there is none of that kind yet: an egg, or the age that was asked for. The one that was out waits, unchanged, until it is picked again. */
+    private fun bring(k: Species, look: Look = Look.OWN) {
         val out = pet
-        if (out?.species != k) { out?.let { store.park(it) }; pet = (store.parked(k)?.let { eng.fetch(it, now, store.legacy) } ?: eng.newEgg(k, now, store.legacy)).also { store.save(it) }; store.unpark(k); px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; actAt = ms + 5000 }
+        if (out?.species != k) { out?.let { store.park(it) }; pet = (store.parked(k)?.let { eng.fetch(it, now, store.legacy) } ?: eng.ready(k, look, now, store.legacy)).also { store.save(it) }; store.unpark(k); px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; actAt = ms + 5000 }
         host.buzz(Buzz.HEART); if (pet?.stage != Stage.EGG) { awake(); host.sing(Animals.of(k).voice) }; go(Mode.HOME)
     }
     private fun tapPet() {
@@ -213,7 +309,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (ms - trickAt > 900) { trickAt = ms; eng.dap(p); actAt = ms + 6000; host.buzz(Animals.of(p.species).buzz); host.sing(Animals.of(p.species).voice) }
         if (need != Need.NONE) say(words.need(need, p.zone))
     }
-    private fun move(d: Int) { val size = if (mode == Mode.PICK) Species.entries.size else items.size; at = (at + d).mod(size); slide = d.toFloat(); sure = false; host.buzz(Buzz.TICK); host.sfx("sfx_tick", Sfx.tick) }
+    private fun move(d: Int) { val size = if (mode == Mode.PICK) choices else items.size; at = (at + d).mod(size); slide = d.toFloat(); sure = false; host.buzz(Buzz.TICK); host.sfx("sfx_tick", Sfx.tick) }
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.action != MotionEvent.ACTION_SCROLL || !e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) return super.onGenericMotionEvent(e)
@@ -223,7 +319,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
             Mode.MENU, Mode.PICK -> if (abs(crownSum) > 56) { move(sign(crownSum).toInt()); crownSum = 0f }
             Mode.GAME -> moves.crown += d
             Mode.RIDE -> { driven += abs(d) / 5200f; roll += abs(d) * .16f }
-            Mode.STATS -> {}
+            Mode.STATS, Mode.WORKOUT -> {}
         }
         return true
     }
@@ -233,15 +329,15 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     override fun onDraw(c: Canvas) {
         val m = ms; val dt = if (lastFrame == 0L) .03f else ((m - lastFrame) / 1000f).coerceAtMost(.2f); lastFrame = m; val t = (m % 3_600_000) / 1000f
-        pet?.let { p -> if (m > tickAt) { tickAt = m + 5000; hear(eng.tick(p, now)) } }
+        pet?.let { p -> if (m > tickAt) { tickAt = m + 5000; hear(eng.tick(p, now)); greet() } }
         slide *= .72f
         val p = pet
-        if (p == null || mode == Mode.PICK) pick(t) else when (mode) { Mode.GAME -> game(p, t, dt); Mode.RIDE -> ride(p, t, dt); else -> home(p, t, dt) }
+        if (p == null || mode == Mode.PICK) pick(t) else when (mode) { Mode.GAME -> game(p, t, dt); Mode.RIDE -> ride(p, t, dt); Mode.WORKOUT -> workout(p, t, dt); else -> home(p, t, dt) }
         bmp.setPixels(o.a, 0, n, 0, 0, n, n)
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
         words(c, p, t)
-        if (running) postInvalidateDelayed(if (mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f) 33 else 70)
+        if (running) postInvalidateDelayed(if (mode == Mode.GAME || mode == Mode.RIDE || mode == Mode.WORKOUT || abs(slide) > .05f) 33 else 70)
     }
 
     private fun resBmp(name: String): Bitmap? {
@@ -256,22 +352,15 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         val s = Bitmap.createScaledBitmap(b, n, n, true)
         IntArray(n * n).also { s.getPixels(it, 0, n, 0, 0, n, n); if (s !== b) s.recycle() }
     }
-    /** Walmart Promo Aisle 12-window seasonal backdrop rotation (offline, date-based). */
-    private fun promoBackdrop(): String {
-        val cal = Calendar.getInstance(); val md = (cal.get(Calendar.MONTH) + 1) * 100 + cal.get(Calendar.DAY_OF_MONTH)
-        return when {
-            md >= 1226 || md <= 105 -> "backdrop_nye_midnight"
-            md in 106..131 -> "backdrop_gameday_stadium"
-            md in 201..214 -> "backdrop_valentines_patio"
-            md in 215..420 -> "backdrop_spring_blossom"
-            md in 421..506 -> "backdrop_cinco_plaza"
-            md in 507..621 -> "backdrop_spring_blossom"
-            md in 622..725 -> "backdrop_summer_fireworks"
-            md in 911..1127 -> "backdrop_halloween_lane"
-            md in 1128..1225 -> "backdrop_winter_wonderland"
-            else -> ""
-        }
-    }
+    private fun wall(name: String): Boolean { val b = bgPixels(name) ?: return false; System.arraycopy(b, 0, o.a, 0, o.a.size); return true }
+    private fun homeArt(z: Zone) = (if (z == Zone.RANCH) "bg_ranch_" else "bg_metro_") + if (Scenes.dark(hour) > .5f) "night" else "day"
+
+    // ---- hats ----
+    private val hats = HashMap<Hat, Px?>()
+    /** The hat to draw right now. A seasonal one follows the date, or the season the player keeps all year. */
+    private fun hatOf(p: Pet): Hat = if (p.hat != Hat.SEASON) p.hat else ((if (scenery.show == Show.ALWAYS) scenery.always else null) ?: Season.on(today))?.hat ?: Hat.OWN
+    private fun hatPx(h: Hat): Px? = if (h.res.isEmpty()) null else hats.getOrPut(h) { resBmp(h.res)?.let { b -> cut(IntArray(b.width * b.height).also { b.getPixels(it, 0, b.width, 0, 0, b.width, b.height) }, b.width, b.height) } }
+
     private fun drawMenuIcons(c: Canvas) {
         if (items.isEmpty()) return
         val sx = slide * 30f / n * width
@@ -285,15 +374,15 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         c.drawBitmap(b, null, RectF(cx - r, cy - r, cx + r, cy + r), crisp)
     }
 
-    private fun holidaySfx(): String {
-        val cal = Calendar.getInstance(); val m = cal.get(Calendar.MONTH) + 1; val d = cal.get(Calendar.DAY_OF_MONTH)
-        return when {
-            m == 12 && d >= 31 || m == 1 && d <= 5 -> "sfx_holiday_newyear"
-            m == 7 && d in 1..7 -> "sfx_holiday_july4"
-            m == 10 && d >= 15 -> "sfx_holiday_halloween"
-            m == 12 && d <= 30 -> "sfx_holiday_december"
-            else -> "sfx_level_up"
-        }
+    /** The big moments use a holiday sound in its weeks, or all year with that scenery. Turning holiday art off turns these off too. */
+    private fun holidaySfx(): String = when {
+        scenery.show == Show.OFF -> "sfx_level_up"
+        scenery.show == Show.ALWAYS -> when (scenery.always) { Season.NEW_YEAR -> "sfx_holiday_newyear"; Season.SUMMER -> "sfx_holiday_july4"; Season.HALLOWEEN -> "sfx_holiday_halloween"; Season.WINTER -> "sfx_holiday_december"; else -> "sfx_level_up" }
+        today >= 1231 || today <= 105 -> "sfx_holiday_newyear"
+        today in 701..707 -> "sfx_holiday_july4"
+        today in 1015..1031 -> "sfx_holiday_halloween"
+        today in 1201..1230 -> "sfx_holiday_december"
+        else -> "sfx_level_up"
     }
     private fun hear(news: List<News>) {
         val p = pet ?: return
@@ -309,12 +398,9 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     private fun scene(p: Pet, t: Float) {
         val w = eng.weather(p, now)
-        // These three events have scenery of their own, and the games move over the drawn scene.
-        val bgName = if (mode != Mode.GAME && p.event != Event.CREEK && p.event != Event.FOOD_TRUCK && p.event != Event.FAIR) {
-            val dark = Scenes.dark(hour) > .5f
-            if (p.zone == Zone.RANCH) (if (dark) "bg_ranch_night" else "bg_ranch_day")
-            else promoBackdrop().ifEmpty { if (dark) "bg_metro_night" else "bg_metro_day" }
-        } else ""
+        // These three events have scenery of their own, and the games move over the drawn scene. A season kept for good stays put.
+        val own = p.event == Event.CREEK || p.event == Event.FOOD_TRUCK || p.event == Event.FAIR; val season = scenery.season(today, hour, p.zone)
+        val bgName = when { mode == Mode.GAME || own && scenery.show != Show.ALWAYS -> ""; season != null -> season.art; else -> homeArt(p.zone) }
         val pxBg = if (bgName.isNotEmpty()) bgPixels(bgName) else null
         if (pxBg != null) {
             when (w) {
@@ -335,18 +421,19 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         if (busy) actAt = maxOf(actAt, m + 3000) else if (m - actAt > actFor) actAt = m + 7000 + Random.nextLong(9000)
         val act = if (demoAct >= 0) demoAct else if (!busy && m > actAt) (m - actAt) / actFor.toFloat() else 0f; val dark = Scenes.dark(hour)
         val still = act > 0 || asleep || focus || chew || trick > 0 || p.stage == Stage.EGG || mode != Mode.HOME
-        val room = if (p.stage == Stage.ADULT) kind.roam else maxOf(kind.roam, 12f)
+        val stage = p.seenStage; val fit = hatOf(p)
+        val room = if (stage == Stage.ADULT) kind.roam else maxOf(kind.roam, 12f)
         if (still) goal = if (focus) 46f else px else if (m > goalAt) { goalAt = m + 3000 + Random.nextLong(5000); goal = 56 + (Random.nextFloat() * 2 - 1) * room }
         val gap = goal - px; val moving = abs(gap) > .8f; if (moving) { px += sign(gap) * dt * 11; if (!focus) left = gap < 0 } else if (focus) left = false
         if (m > lookUntil && (t * 10).toInt() % 23 == 0) { lookX = Random.nextInt(-1, 2); lookY = Random.nextInt(-1, 2) }
         if (p.stage == Stage.EGG) critters.put(o, p.species, Pose(t, stage = Stage.EGG, trick = trick, lookY = if (p.warmth >= 8) 2 else if (p.warmth >= 4) 1 else 0, dark = dark), 56f, 95)
         else {
             val mood = when { asleep -> Mood.SLEEP; party || trick > 0 -> Mood.HAPPY; p.rowdy || p.overstim -> Mood.WILD; need != Need.NONE -> Mood.SAD; focus -> Mood.FOCUS; else -> Mood.OK }
-            val pose = Pose(t, mood, p.stage, p.path, chew, trick, if (focus) 1 else lookX * (if (left) -1 else 1), if (focus) 1 else lookY, moving && !asleep, p.zone, act, dark)
+            val pose = Pose(t, mood, stage, p.seenPath, chew, trick, if (focus) 1 else lookX * (if (left) -1 else 1), if (focus) 1 else lookY, moving && !asleep, p.zone, act, dark, hatPx(fit), fit)
             if (asleep && p.species == Species.BAT) { val b = rgb(if (p.zone == Zone.RANCH) 0x4A3526 else 0x8A93A8); o.line(8f, 30f, 105f, 34f, b, 3f); critters.put(o, p.species, pose, 56f, 31, flipY = true); Scenes.zzz(o, 72, 62, t) }
             else { critters.put(o, p.species, pose, px, 97, flipX = left && kind.sideways); if (asleep) Scenes.zzz(o, 68, 62, t) }
             if (focus && !asleep) Scenes.sofa(o, p.zone, t)
-            if (chew) eating?.let { val k = when (p.stage) { Stage.BABY -> .62f; Stage.KID -> .76f; Stage.TEEN -> .9f; else -> 1.05f }; val front = kind.bite.first * k * (if (left && kind.sideways) -1 else 1) - 6; val left2 = (chewUntil - m) / 2400f; val bite = Px(12, 12); bite.a.indices.forEach { i -> if (i % 12 < 12 * left2 + 2) bite.a[i] = it.a[i] }; o.blit(bite, (px + front).toInt(), (97 - kind.bite.second * k - 6).toInt()) }
+            if (chew) eating?.let { val k = when (stage) { Stage.BABY -> .62f; Stage.KID -> .76f; Stage.TEEN -> .9f; else -> 1.05f }; val front = kind.bite.first * k * (if (left && kind.sideways) -1 else 1) - 6; val left2 = (chewUntil - m) / 2400f; val bite = Px(12, 12); bite.a.indices.forEach { i -> if (i % 12 < 12 * left2 + 2) bite.a[i] = it.a[i] }; o.blit(bite, (px + front).toInt(), (97 - kind.bite.second * k - 6).toInt()) }
             if (trick > 0) for (i in 0..2) Scenes.heart(o, px + (i - 1) * 13 + sin(t * 6 + i) * 2, 56 - (1 - trick) * 18 - i % 2 * 5)
             if (!asleep && !focus && need != Need.NONE && mode == Mode.HOME) Scenes.bubble(o, (px + if (px < 60) 26 else -26).toInt(), 50, t)
         }
@@ -365,12 +452,27 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     }
     private fun confetti(t: Float) { val cs = intArrayOf(0xFF4F8B, 0xFFD54A, 0x5BC8FF, 0x5FB85A, 0x7A5CFF); for (i in 0 until 46) { val y = ((i * 37 % 114) + t * (30 + i % 5 * 9)) % 114; val x = (i * 53 % 114) + sin(t * 3 + i) * 4; o.rect(x.toInt(), y.toInt(), 2, 1 + i % 2, rgb(cs[i % 5])) } }
 
+    /** Shows what each choice will look like. */
+    private fun preview(t: Float) {
+        val i = at.mod(choices); val p = pet; val k = if (ask == Ask.START || p == null) askFor else p.species; val x = 56f + slide * 40
+        val scene = if (ask == Ask.SCENE) Scenery.all[i].sample(today)?.art ?: homeArt(p?.zone ?: Zone.RANCH) else homeArt(p?.zone ?: Zone.RANCH); wall(scene)
+        if (ask != Ask.SCENE) o.shade(rgb(0x0B0D18), .3f)
+        val look = if (ask == Ask.START || ask == Ask.LOOK) Look.entries[i] else p?.look ?: Look.OWN; val hat = if (ask == Ask.HAT) Hat.entries[i] else null
+        if (ask == Ask.START && look == Look.OWN) critters.put(o, k, Pose(t, stage = Stage.EGG, trick = .35f), x, 92)
+        else {
+            val shown = p?.copy(hat = hat ?: p.hat, look = look); val fit = if (ask == Ask.START || shown == null) Hat.OWN else hatOf(shown)
+            critters.put(o, k, Pose(t, stage = look.stage ?: p?.stage ?: Stage.BABY, path = if (look.stage == null) p?.path ?: Path.NONE else look.path, zone = p?.zone ?: Zone.RANCH, hat = hatPx(fit), fit = fit), x, 92)
+        }
+        Scenes.ring(o, 1f, 1f, 1f, 0f, p?.zone ?: Zone.RANCH, t)
+    }
+
     private fun pick(t: Float) {
+        if (ask != Ask.PAL) { preview(t); return }
         Scenes.ranch(o, t, 18.2f, Weather.CLEAR); o.shade(rgb(0x0B0D18), .25f); val all = Species.entries
         for (d in intArrayOf(-1, 1, 0)) {
             val k = all[(at + d).mod(all.size)]; val pal = if (pet?.species == k) pet else store.parked(k); val egg = pal == null || pal.stage == Stage.EGG
-            val stage = if (egg) Stage.EGG else if (d != 0) Stage.BABY else if (k == Species.LONGHORN) Stage.KID else minOf(pal!!.stage, Stage.TEEN)
-            val s = critters.draw(k, Pose(t, stage = stage, path = pal?.path ?: Path.NONE, trick = if (egg && d == 0) .35f else 0f)); if (d != 0) s.shade(rgb(0x0B0D18), .5f)
+            val stage = if (egg) Stage.EGG else if (d != 0) Stage.BABY else if (k == Species.LONGHORN) Stage.KID else minOf(pal!!.seenStage, Stage.TEEN)
+            val s = critters.draw(k, Pose(t, stage = stage, path = pal?.seenPath ?: Path.NONE, trick = if (egg && d == 0) .35f else 0f, hat = if (egg) null else hatPx(hatOf(pal!!)), fit = if (egg) Hat.OWN else hatOf(pal!!))); if (d != 0) s.shade(rgb(0x0B0D18), .5f)
             o.blit(s, (57 + d * 34 + slide * 32 - Brush.FX).toInt(), (if (d == 0) 80 else 76) - Brush.FY.toInt())
         }
         Scenes.ring(o, 1f, 1f, 1f, 0f, Zone.RANCH, t)
@@ -380,7 +482,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         driven += dt * .012f; roll += dt * 26
         val k = (p.commute / 100f * .7f + driven).coerceIn(0f, 1f); val trip = if (p.zone == Zone.RANCH) k else 1 - k
         Scenes.transit(o, t, hour, eng.weather(p, now), trip, roll)
-        val q = Pose(t, Mood.OK, if (p.species == Species.LONGHORN) Stage.KID else Stage.BABY, lookX = 1); critters.put(o, p.species, q, 57f, 78 + if ((roll / 7).toInt() % 2 == 0) 0 else 1)
+        val q = Pose(t, Mood.OK, if (p.species == Species.LONGHORN) Stage.KID else Stage.BABY, lookX = 1, hat = hatPx(hatOf(p)), fit = hatOf(p)); critters.put(o, p.species, q, 57f, 78 + if ((roll / 7).toInt() % 2 == 0) 0 else 1)
         Scenes.weather(o, t, eng.weather(p, now), 70); Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, k, p.zone, t)
         if ((k * 14).toInt() != clack) { clack = (k * 14).toInt(); host.buzz(Buzz.CLACK); host.sfx("sfx_clack", Sfx.clack) }
         if (k >= 1f) { eng.arrive(p); store.save(p); go(Mode.HOME); crownRest = ms + 2200; px = 56f; partyUntil = ms + 1800; say(words.arrived(p.zone), 3200); host.buzz(Buzz.PARTY) }
@@ -393,7 +495,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         scene(p, t); g.draw(o, critters, t)
         Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, (1 - g.time / g.length).coerceIn(0f, 1f), p.zone, 0f)
         if (g.over) {
-            eng.play(p, g.score); store.save(p); val best = store.recordBest(Animals.of(p.species).game, g.score)
+            eng.play(p, g.score); store.save(p); val best = store.recordBest(playing, g.score)
             game = null; px = 56f; go(Mode.HOME); crownRest = m + 1500; partyUntil = m + (if (best) 2600 else 1800); awake()
             say(if (best) words.newBest(g.score) else words.score(g.score), 3200); host.buzz(Buzz.PARTY)
             if (best) host.sfx("sfx_new_best", Sfx.newBest) else host.sing(Animals.of(p.species).voice)
@@ -418,11 +520,25 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     }
     private fun words(c: Canvas, p: Pet?, t: Float) {
         when {
+            mode == Mode.PICK && ask != Ask.PAL -> {
+                val i = at.mod(choices)
+                val (title, label) = when (ask) {
+                    Ask.START -> words.startAs() to words.look(Look.entries[i], true); Ask.LOOK -> words.age() to words.look(Look.entries[i], false)
+                    Ask.HAT -> words.hats() to words.of(Hat.entries[i].title); else -> words.scenery() to words.scenery(Scenery.all[i])
+                }
+                line(c, title, .165f, .05f, wide = .46f, box = true); line(c, label, .895f, .06f, Scenes.RAIL, .56f, true)
+                for ((s, x) in listOf("‹" to .1f, "›" to .9f)) { text.textSize = height * .11f; text.color = 0xCCFFFFFF.toInt(); c.drawText(s, width * x, height * .53f, text) }
+            }
+            mode == Mode.WORKOUT && p != null -> {
+                line(c, if (heart.live) "${heart.bpm.toInt()}" else "--", .225f, .115f, Color.WHITE, .4f)
+                if (ms < saidUntil) line(c, said, .9f, .05f, box = true, wide = .54f)
+                else line(c, "${if (host.feeling || heart.live) words.effort(heart.effort, heart.live) else words.noPulse()} · ${words.minutes((now - sweatFrom).toInt())}", .9f, .05f, Scenes.RAIL, .54f, true)
+            }
             p == null || mode == Mode.PICK -> { val k = Species.entries[at.mod(Species.entries.size)]; line(c, if (p == null) words.pickEgg() else words.pickPal(), .23f, .064f, box = true); line(c, words.species(k), .79f, .068f, Scenes.RAIL, .66f); line(c, words.knack(k), .87f, .05f, wide = .5f) }
             mode == Mode.MENU -> {
                 val i = items.getOrNull(at) ?: return
-                line(c, if (sure) words.sure() else i.label, .76f, .078f, if (sure) Scenes.GRUB else Color.WHITE)
-                val dots = items.size; for (d in 0 until dots) { pill.color = if (d == at) Color.WHITE else 0x55FFFFFF; c.drawCircle(width / 2f + (d - (dots - 1) / 2f) * width * .032f, height * .84f, width * .009f, pill) }
+                line(c, if (sure) words.sure() else i.label, .76f, .078f, if (sure) Scenes.GRUB else Color.WHITE); line(c, i.note, .825f, .052f, Scenes.RAIL, .6f); val low = if (i.note.isEmpty()) .84f else .875f
+                val dots = items.size; for (d in 0 until dots) { pill.color = if (d == at) Color.WHITE else 0x55FFFFFF; c.drawCircle(width / 2f + (d - (dots - 1) / 2f) * width * .032f, height * low, width * .009f, pill) }
             }
             mode == Mode.STATS -> {
                 line(c, words.species(p.species), .21f, .068f, Scenes.RAIL, .6f); line(c, words.stage(p), .29f, .056f)
@@ -433,7 +549,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
                 val r = p.ranchMin * 100 / (p.ranchMin + p.metroMin).coerceAtLeast(1)
                 val trend = if (p.stage == Stage.ADULT) words.path(p.path) else words.path(eng.pathFor(p.ranchMin, p.metroMin))
                 line(c, if (p.ranchMin + p.metroMin == 0) words.zone(p.zone) else "${words.zone(Zone.RANCH)} $r% · $trend", .72f, .046f, wide = .72f)
-                val hi = store.best(Animals.of(p.species).game); if (hi > 0) line(c, words.best(hi), .80f, .048f, Scenes.RAIL, .5f)
+                val hi = store.best(Animals.of(p.species).game); line(c, listOfNotNull(if (hi > 0) words.best(hi) else null, if (p.workoutMin > 0) words.workedTotal(p.workoutMin) else null).joinToString(" · "), .80f, .046f, Scenes.RAIL, .6f)
                 if (p.legacyCount > 0) line(c, "★".repeat(p.legacyCount.coerceAtMost(6)), .87f, .05f, Scenes.RAIL, .4f)
             }
             mode == Mode.GAME -> {

@@ -18,6 +18,8 @@ Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief
 | `Animal.kt`, `animals/` | One file per animal, plus the sound maker |
 | `Critters.kt`, `Px.kt` | Drawing tools, lighting, outlines, hats and headphones |
 | `Games.kt` | Seven mini-games |
+| `Choices.kt` | Everything a player can set: looks, hats, seasons, scenery, light |
+| `Workout.kt` | Keeping time with a heartbeat, and noticing a brisk walk |
 | `Scenes.kt`, `Icons.kt`, `Words.kt` | Places, pictures and all the text |
 | `GameView.kt`, `MainActivity.kt` | The only Android parts: screen, touch, crown, sensors, sound and alerts |
 
@@ -35,3 +37,14 @@ Everything except the last row uses no Android code, so it is tested and preview
 - Seven mini-games instead of one.
 - Swap Pals: one of each animal can be kept, and time stops for the ones that are waiting.
 - Sound, which follows the watch's silent mode and has its own switch.
+
+## Version 0.4.0: your choice, and workouts
+**Why:** the owner wants holiday art to be optional and the same freedom across the whole game, with starting from an egg still there.
+
+- **Looks are paint.** A chosen age, style or hat only changes the drawing. The real age, path and needs carry on underneath, so any choice can be undone.
+- **Holiday art** has four settings: evenings in season (the default), all day in season, never, and one season for good. In season it shows only in the metro, because the ranch has its own pictures. A season kept for good shows in both homes. Turning it off also turns off the holiday sounds.
+- **Heartbeat:** the watch reports beats per minute, not the moment of each beat. The pal lands once per beat at your pace, but not on the exact instant your heart beats.
+- **The app never starts an exercise through Health Services.** Only one app on a watch can track one at a time, so ours would end the workout your fitness app is recording. It reads the sensor directly instead.
+- **Spotting a workout** uses two signals: the watch saying another app is tracking one, and 900 steps in ten minutes for a walk or run that nothing tracks. Lifting weights or cycling without a tracking app is not noticed. It asks at most once every three hours.
+- **Heart rate** is read only while the workout is on screen, and is never saved or sent. A workout is only ever a bonus, and counts for no more after an hour.
+- **Alerts** are set again after the watch restarts or the app updates.

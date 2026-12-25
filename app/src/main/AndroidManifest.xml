@@ -3,14 +3,29 @@
     <uses-feature android:name="android.hardware.type.watch"/>
     <uses-feature android:name="android.hardware.sensor.accelerometer" android:required="false"/>
     <uses-feature android:name="android.hardware.sensor.stepcounter" android:required="false"/>
+    <uses-feature android:name="android.hardware.sensor.heartrate" android:required="false"/>
     <uses-permission android:name="android.permission.VIBRATE"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.ACTIVITY_RECOGNITION"/>
+    <!-- Heart rate, only while a workout is open: the old name up to Android 15, the new one after it. -->
+    <uses-permission android:name="android.permission.BODY_SENSORS" android:maxSdkVersion="35"/>
+    <uses-permission android:name="android.permission.health.READ_HEART_RATE"/>
+    <!-- Alerts are lost when the watch restarts, so they are set again after it. -->
+    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED"/>
     <application android:label="@string/app_name" android:icon="@mipmap/ic_launcher" android:allowBackup="true" android:theme="@style/Pals">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true"/>
         <activity android:name=".MainActivity" android:exported="true" android:launchMode="singleTask" android:taskAffinity="">
             <intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter>
         </activity>
         <receiver android:name=".HollerReceiver" android:exported="false"/>
+        <receiver android:name=".WakeReceiver" android:exported="false">
+            <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
+        </receiver>
+        <service android:name=".SpotService" android:exported="true" android:permission="com.google.android.wearable.healthservices.permission.PASSIVE_DATA_BINDING"/>
+        <!-- Android opens this from its permission screens to show what heart rate is used for. -->
+        <activity android:name=".PrivacyActivity" android:exported="false"/>
+        <activity-alias android:name=".ViewPermissionUsageActivity" android:targetActivity=".PrivacyActivity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
+            <intent-filter><action android:name="android.intent.action.VIEW_PERMISSION_USAGE"/><category android:name="android.intent.category.HEALTH_PERMISSIONS"/></intent-filter>
+        </activity-alias>
     </application>
 </manifest>

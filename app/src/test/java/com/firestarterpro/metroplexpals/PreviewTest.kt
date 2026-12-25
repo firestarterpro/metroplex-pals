@@ -57,4 +57,20 @@ class PreviewTest {
         for (y in 0 until 48) for (x in 0 until 48) { val dx = x - 23.5f; val dy = y - 23.5f; if (dx * dx + dy * dy > 24f * 24f) icon.p(x, y, 0) }
         save(icon, File(root, "preview/ic_launcher.rgba"), 4)
     }
+
+    /** The PC's own picture reader, found by name because Android has no such class. */
+    private fun picture(name: String): Px {
+        val b = Class.forName("javax.imageio.ImageIO").getMethod("read", File::class.java).invoke(null, File(root, "app/src/main/res/drawable-nodpi/$name.png")); val i = Int::class.java
+        val w = b.javaClass.getMethod("getWidth").invoke(b) as Int; val h = b.javaClass.getMethod("getHeight").invoke(b) as Int
+        return cut(b.javaClass.getMethod("getRGB", i, i, i, i, IntArray::class.java, i, i).invoke(b, 0, 0, w, h, null, 0, w) as IntArray, w, h)
+    }
+    /** Every hat on every pal, in rows of one pal, then a few at other ages. */
+    @Test fun hats() {
+        val c = Critters(); val worn = Hat.entries.filter { it.res.isNotEmpty() }; val art = worn.associateWith { picture(it.res) }
+        for ((part, ks) in Species.entries.chunked(5).withIndex()) {
+            val o = Px(worn.size * 80, ks.size * 84); o.a.fill(rgb(0x8FB7C9))
+            for ((row, k) in ks.withIndex()) for ((i, h) in worn.withIndex()) pet(o, c, k, Pose(1f, stage = if (i % 6 == 5) Stage.BABY else if (i % 6 == 4) Stage.KID else Stage.ADULT, hat = art[h], fit = h), i * 80 + 36, row * 84 + 78)
+            save(o, File(root, "preview/hats-${part + 1}.rgba"), 1)
+        }
+    }
 }

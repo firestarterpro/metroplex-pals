@@ -27,7 +27,9 @@ abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
     /** Touch, sound and floating popups to play now. The screen empties buzzes/sounds every frame. */
     val buzzes = ArrayList<Buzz>(); val sounds = ArrayList<List<Note>>(); val pops = ArrayList<Pop>()
     protected val metro = p.zone == Zone.METRO
-    protected val stage = if (p.species == Species.LONGHORN || p.stage < Stage.KID) Stage.KID else minOf(p.stage, Stage.KID)
+    protected val stage = Stage.KID
+    /** The picture of the hat it is wearing, if any. */
+    var hat: Px? = null; var fit = Hat.OWN
 
     fun frame(dt: Float, m: Moves) {
         val it = pops.iterator(); while (it.hasNext()) { val pop = it.next(); pop.y -= dt * 24f; pop.life -= dt; if (pop.life <= 0f) it.remove() }
@@ -37,7 +39,7 @@ abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
     /** `x` and `y` are where it happened. `chime` is off when the game plays its own sound for it. */
     protected fun win(x: Float, y: Float, n: Int = 1, chime: Boolean = true) { score += n; buzzes += Buzz.TICK; if (chime) sounds += Sfx.win; pops += Pop("+$n", x, y, .65f, true) }
     protected fun lose(x: Float, y: Float, n: Int = 2) { val lost = minOf(n, score); score -= lost; hurt = .6f; buzzes += Buzz.THUD; sounds += Sfx.lose; if (lost > 0) pops += Pop("-$lost", x, y, .7f, false) }
-    protected fun pose(t: Float, run: Boolean = false, look: Int = 0, mood: Mood = Mood.OK, trick: Float = 0f) = Pose(t, if (hurt > 0) Mood.SAD else mood, stage, p.path, run = run, lookY = look, zone = p.zone, trick = trick)
+    protected fun pose(t: Float, run: Boolean = false, look: Int = 0, mood: Mood = Mood.OK, trick: Float = 0f) = Pose(t, if (hurt > 0) Mood.SAD else mood, stage, p.seenPath, run = run, lookY = look, zone = p.zone, trick = trick, hat = hat, fit = fit)
     protected fun flash(o: Px) { if (hurt > 0 && (hurt * 12).toInt() % 2 == 0) o.shade(rgb(0xE0483E), .22f) }
 
     protected abstract fun step(dt: Float, m: Moves)
@@ -46,7 +48,8 @@ abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
     abstract fun bot(m: Moves)
 
     companion object {
-        fun of(p: Pet, rnd: Random = Random.Default): MiniGame = when (Animals.of(p.species).game) {
+        /** Any pal can play any game. Without a pick it plays its own. */
+        fun of(p: Pet, rnd: Random = Random.Default, pick: Games = Animals.of(p.species).game): MiniGame = when (pick) {
             Games.CATCH -> Catch(p, rnd, false); Games.ECHO -> Catch(p, rnd, true); Games.RUN -> Run(p, rnd); Games.SONG -> Song(p, rnd)
             Games.POUNCE -> Pounce(p, rnd); Games.BALANCE -> Balance(p, rnd); Games.FREEZE -> Freeze(p, rnd)
         }

@@ -40,8 +40,12 @@ data class Pet(
     var ranchMin: Int = 0, var metroMin: Int = 0, var commute: Float = 0f,
     var asleep: Boolean = false, var clockInUntil: Long = 0, var clockIns: Int = 0,
     var event: Event = Event.NONE, var eventUntil: Long = 0, var seed: Int = 1,
-    var legacy: String = ""
+    var legacy: String = "",
+    var look: Look = Look.OWN, var hat: Hat = Hat.OWN, var workouts: Int = 0, var workoutMin: Int = 0
 ) {
+    /** How old and which style it is drawn as. Dressing up never changes its real age, path or needs. */
+    val seenStage get() = if (stage == Stage.EGG) stage else look.stage ?: stage
+    val seenPath get() = if (look.stage == null) path else look.path
     val legacyCount get() = if (legacy.isEmpty()) 0 else legacy.split(",").size
 }
 
@@ -61,10 +65,22 @@ class Engine(val hourAt: (Long) -> Int) {
     fun newEgg(species: Species, now: Long, legacy: String = "") =
         Pet(species = species, bornAt = now, last = now, seed = Random(now).nextInt(1, 1_000_000), legacy = legacy)
 
+    /** A pal that is already hatched, at the start of the age it was asked for. OWN gives an egg, as usual. */
+    fun ready(species: Species, look: Look, now: Long, legacy: String = ""): Pet = newEgg(species, now, legacy).also { p ->
+        val stage = look.stage ?: return@also
+        val age = when (stage) { Stage.ADULT -> ADULT_AT; Stage.TEEN -> TEEN_AT; Stage.KID -> KID_AT; else -> 0L }
+        p.stage = stage; p.path = look.path; p.warmth = HATCH; p.bornAt = now - age
+        if (stage == Stage.ADULT) { val m = age.toInt(); p.ranchMin = when (look.path) { Path.STREETWISE -> 0; Path.HYBRID -> m / 2; else -> m }; p.metroMin = m - p.ranchMin }
+    }
+
+    /** Set when the player picks the weather. It changes the sky and the rules together. */
+    var sky: Weather? = null
+
     fun isNight(min: Long) = hourAt(min).let { it >= 22 || it < 6 }
 
     /** One weather per three hours, the same however often the app is opened. */
     fun weather(p: Pet, min: Long): Weather {
+        sky?.let { return it }
         val r = Random(p.seed * 31L + min / 180).nextInt(100)
         val h = hourAt(min)
         return when { r < 16 -> Weather.STORM; r < 42 && h in 11..18 -> Weather.HEAT; else -> Weather.CLEAR }
@@ -167,6 +183,12 @@ class Engine(val hourAt: (Long) -> Int) {
     fun play(p: Pet, score: Int) { add(p, -4f, (10 + score * 3).coerceAtMost(45).toFloat(), if (p.species.trait == Trait.TIRELESS) 0f else -5f); p.commute = (p.commute + score).coerceAtMost(100f) }
     fun clockIn(p: Pet, now: Long) { p.asleep = false; p.clockInUntil = now + CLOCK_IN }
     fun arrive(p: Pet) { p.zone = p.zone.other; p.commute = 0f; p.event = Event.NONE; p.eventUntil = 0; add(p, hype = 12f, rest = -6f) }
+    /** A workout is only ever a bonus too, and longer ones stop counting for more after an hour. */
+    fun workout(p: Pet, minutes: Int) {
+        if (minutes < 1) return
+        val m = minutes.coerceAtMost(60); p.workouts++; p.workoutMin += minutes
+        add(p, hype = (10f + m).coerceAtMost(45f)); p.commute = (p.commute + m * 2f).coerceAtMost(100f)
+    }
     /** Steps are only ever a bonus: 80 steps move the commute one percent. */
     fun steps(p: Pet, n: Int) { if (n > 0) p.commute = (p.commute + n / 80f).coerceAtMost(100f) }
 
@@ -208,7 +230,7 @@ object Save {
         "grub" to p.grub, "hype" to p.hype, "rest" to p.rest, "mess" to p.mess, "messClock" to p.messClock, "sick" to p.sick, "rough" to p.rough, "rowdy" to p.rowdy,
         "rowdyFor" to p.rowdyFor, "overstim" to p.overstim, "misses" to p.misses, "manners" to p.manners, "ranchMin" to p.ranchMin, "metroMin" to p.metroMin,
         "commute" to p.commute, "asleep" to p.asleep, "clockInUntil" to p.clockInUntil, "clockIns" to p.clockIns, "event" to p.event.name, "eventUntil" to p.eventUntil,
-        "seed" to p.seed, "legacy" to p.legacy
+        "seed" to p.seed, "legacy" to p.legacy, "look" to p.look.name, "hat" to p.hat.name, "workouts" to p.workouts, "workoutMin" to p.workoutMin
     ).joinToString(";") { "${it.first}=${it.second}" }
 
     fun read(s: String?): Pet? {
@@ -222,6 +244,7 @@ object Save {
         return Pet(species, Stage.entries.find { it.name == m["stage"] } ?: Stage.BABY, Path.entries.find { it.name == m["path"] } ?: Path.NONE,
             Zone.entries.find { it.name == m["zone"] } ?: Zone.RANCH, l("bornAt"), l("last"), i("warmth"), f("grub", 70f), f("hype", 70f), f("rest", 90f),
             i("mess"), i("messClock"), b("sick"), i("rough"), b("rowdy"), i("rowdyFor"), b("overstim"), i("misses"), i("manners"), i("ranchMin"), i("metroMin"),
-            f("commute", 0f), b("asleep"), l("clockInUntil"), i("clockIns"), Event.entries.find { it.name == m["event"] } ?: Event.NONE, l("eventUntil"), i("seed", 1), m["legacy"] ?: "")
+            f("commute", 0f), b("asleep"), l("clockInUntil"), i("clockIns"), Event.entries.find { it.name == m["event"] } ?: Event.NONE, l("eventUntil"), i("seed", 1), m["legacy"] ?: "",
+            Look.entries.find { it.name == m["look"] } ?: Look.OWN, Hat.entries.find { it.name == m["hat"] } ?: Hat.OWN, i("workouts"), i("workoutMin"))
     }
 }

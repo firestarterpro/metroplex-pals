@@ -33,5 +33,6 @@ object Icons {
     val paw = art("", "...tt..tt...", "...tt..tt...", ".tt......tt.", ".tt..tt..tt.", "....tttt....", "...tttttt...", "..tttttttt..", "..tttttttt..", "...tt..tt...", "", "")
     val note = art("", "....cccccc..", "....cccccc..", "....c....c..", "....c....c..", "....c....c..", "....c....c..", "..ccc..ccc..", ".cccc.cccc..", ".ccc..ccc...", "", "")
     val egg = art("", ".....ee.....", "....eeee....", "...eeweee...", "..eewweeee..", "..eeeeeooe..", ".eeooeeooee.", ".eeooeeeeee.", ".eeeeeeoeee.", "..eeeeeeee..", "...eeeeee...", "")
+    val cloud = art("", "", "....wwww....", "..wwwwwwww..", ".wwwwwwwwww.", "wwwwwwwwwwww", ".wwwwwwwwww.", "", "..b..b..b...", ".b..b..b....", "", "")
     val ranch = art("......y.....", "...yyyyy....", "", ".....rr.....", "...rrrrrr...", "..rrrrrrrr..", ".rrwrrrrwrr.", ".rrwwrrwwrr.", ".rrwrwwrwrr.", ".rrwwrrwwrr.", "gggggggggggg", "")
 }

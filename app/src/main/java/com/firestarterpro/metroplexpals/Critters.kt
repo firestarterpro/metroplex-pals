@@ -11,7 +11,9 @@ enum class Mood { OK, HAPPY, SAD, SLEEP, FOCUS, WILD }
 
 /** One frame of a pet. `t` is seconds. `trick` runs 1 to 0 after a tap; `act` runs 0 to 1 while it does its own thing. */
 class Pose(val t: Float, val mood: Mood = Mood.OK, val stage: Stage = Stage.ADULT, val path: Path = Path.NONE, val chew: Boolean = false, val trick: Float = 0f,
-           val lookX: Int = 0, val lookY: Int = 0, val run: Boolean = false, val zone: Zone = Zone.RANCH, val act: Float = 0f, val dark: Float = 0f) {
+           val lookX: Int = 0, val lookY: Int = 0, val run: Boolean = false, val zone: Zone = Zone.RANCH, val act: Float = 0f, val dark: Float = 0f,
+           /** The picture of a chosen hat and how it fits. It takes the place of the grown pal's own hat or headphones. */
+           val hat: Px? = null, val fit: Hat = Hat.OWN) {
     val metro get() = zone == Zone.METRO
 }
 
@@ -71,6 +73,7 @@ class Brush {
 
     /** What the grown pet wears: its path in one glance. (x, y) is the top of the head, w half its width. From the side only the near ear cup shows. */
     fun wear(q: Pose, x: Float, y: Float, w: Float, side: Boolean = false) {
+        if (q.hat != null) { put(q.hat, q.fit, x, y, w); return }
         if (q.stage != Stage.ADULT) return
         if (q.path == Path.RANCH_HAND || q.path == Path.HYBRID) {
             val hat = if (q.path == Path.HYBRID) rgb(0x2A2F45) else rgb(0x9A6236); val band = if (q.path == Path.HYBRID) rgb(0x35E0D0) else rgb(0xE8D3A2)
@@ -82,6 +85,17 @@ class Brush {
             if (side) { l(x - w * .75f, y + 6, x - w * .5f, y + .6f, c, 2f); l(x - w * .5f, y + .6f, x + w * .35f, y - .2f, c, 2.2f); e(x - w * .8f, y + 8, 2.7f, 3.8f, rgb(0x2B2B3A)); e(x - w * .8f, y + 8, 1.2f, 2f, rgb(0x35E0D0)); return }
             l(x - w - 1, y + 7, x - w * .7f, y, c, 2f); l(x - w * .7f, y, x + w * .7f, y, c, 2f); l(x + w * .7f, y, x + w + 1, y + 7, c, 2f)
             for (d in listOf(-1f, 1f)) { e(x + d * (w + 1), y + 9, 2.4f, 4f, rgb(0x2B2B3A)); e(x + d * (w + 1), y + 9, 1f, 2f, rgb(0x35E0D0)) }
+        }
+    }
+    /** Shrinks a hat to fit the head and draws it last, because it has an outline of its own. */
+    private fun put(h: Px, f: Hat, x: Float, y: Float, w: Float) = air {
+        val hw = ((w * 2 + f.wide * 1.4f) * s).toInt().coerceAtLeast(6); val hh = (hw * h.h / h.w.toFloat()).toInt().coerceAtLeast(4)
+        val left = (X(x, y) - hw / 2f).toInt(); val top = (Y(x, y + f.sink) - hh).toInt()
+        for (j in 0 until hh) for (i in 0 until hw) {
+            val x0 = i * h.w / hw; val x1 = maxOf(x0 + 1, (i + 1) * h.w / hw); val y0 = j * h.h / hh; val y1 = maxOf(y0 + 1, (j + 1) * h.h / hh)
+            var r = 0; var g = 0; var b = 0; var on = 0
+            for (v in y0 until y1) for (u in x0 until x1) { val c = h.g(if (f.turn) h.w - 1 - u else u, v); if (c != 0) { r += c shr 16 and 255; g += c shr 8 and 255; b += c and 255; on++ } }
+            if (on * 2 >= (x1 - x0) * (y1 - y0)) px.p(left + i, top + j, rgb((r / on shl 16) or (g / on shl 8) or (b / on)))
         }
     }
     /** A neckerchief for ranch pets, a glowing collar for city ones. Only teens and up. */

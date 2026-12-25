@@ -73,6 +73,47 @@ class Words(val lang: Lang) {
         Need.MANNERS -> w(z, "Actin' a fool", "Showin' out", "Acting up", "Se porta mal")
         Need.OVERSTIM -> s("Mute them pings", "Too much noise", "Mucho ruido")
     }
+    fun workout(z: Zone) = w(z, "Break a Sweat", "Hit the Gym", "Work out", "Entrenar")
+    fun effort(e: Effort, live: Boolean) = if (!live) s("Feelin' for a pulse", "Finding your pulse", "Buscando tu pulso") else when (e) {
+        Effort.WARM -> s("Warmin' up", "Warming up", "Calentando"); Effort.MOVING -> s("Movin' now", "Good pace", "Buen ritmo"); Effort.STRONG -> s("Workin' hard", "Strong!", "¡Fuerte!"); Effort.PEAK -> s("Full gallop!", "All out!", "¡A tope!")
+    }
+    fun workoutHint() = s("Swipe right when you're done", "Swipe right to finish", "Desliza para terminar")
+    fun noPulse() = s("No pulse", "No pulse", "Sin pulso")
+    fun workedOut(min: Int) = if (min < 1) s("Just gettin' started", "Short and sweet", "¡Cortito!") else s("Dang fine work! $min min", "Great workout! $min min", "¡Gran entreno! $min min")
+    fun workedTotal(min: Int) = s("Sweat $min min", "Workouts $min min", "Entrenos $min min")
+    fun spotted(pal: String) = s("Workin' out? $pal wants in", "Working out? $pal wants to join", "¿Entrenando? $pal quiere ir")
+    fun spot(on: Boolean) = s("Spot workouts", "Spot workouts", "Notar entrenos") + if (on) " ✓" else " –"
+
+    fun privacy() = s("Your heart rate is only read while a workout is open here. It sets your pal's pace. It is never saved and never sent anywhere.\n\nStep counts feed the step bonus and help spot workouts, and only if you turn those on.\n\nThis app can't use the internet.",
+        "Your heart rate is only read while a workout is open in this app. It sets your pal's pace. It is never saved and never sent anywhere.\n\nStep counts are used for the step bonus and to notice workouts, and only if you turn those on.\n\nThis app cannot use the internet.",
+        "Tu pulso solo se lee mientras hay un entreno abierto en esta app. Marca el ritmo de tu mascota. Nunca se guarda ni se envía.\n\nLos pasos se usan para el bono de pasos y para notar entrenos, y solo si los activas.\n\nEsta app no puede usar internet.")
+
+    fun style() = s("Gussy Up", "Style", "Estilo")
+    fun scenery() = s("Scenery", "Scenery", "Escenario")
+    fun scenery(x: Scenery) = when (x.show) {
+        Show.EVENINGS -> s("Holiday evenings", "Holiday evenings", "Fiestas de noche"); Show.ALL_DAY -> s("Holidays all day", "Holidays all day", "Fiestas todo el día")
+        Show.OFF -> s("No holiday art", "No holiday art", "Sin fiestas"); Show.ALWAYS -> s("Always ", "Always ", "Siempre ") + of(x.always!!.title)
+    }
+    fun seasonHere(x: Season) = s("${of(x.title)} season's here!", "${of(x.title)} season is here!", "¡Temporada: ${of(x.title)}!")
+    fun seasonMore() = s("Tap to pick your scenery", "Tap to choose your scenery", "Toca para elegir escenario")
+    fun seasonAlerts(on: Boolean) = s("Season alerts", "Season alerts", "Avisos de temporada") + if (on) " ✓" else " –"
+    fun age() = s("Age & Duds", "Age & look", "Edad y estilo")
+    /** `fresh` is for choosing how a new pal starts. */
+    fun look(x: Look, fresh: Boolean) = when (x) {
+        Look.OWN -> if (fresh) s("Hatch from an egg", "Start from an egg", "Desde el huevo") else s("Its real age", "Its real age", "Su edad real")
+        Look.BABY -> s("Lil' Bit", "Baby", "Bebé"); Look.KID -> s("Youngin'", "Kid", "Pequeño"); Look.TEEN -> s("Teenager", "Teen", "Joven")
+        Look.COUNTRY, Look.CITY, Look.DUAL -> s("Grown", "Adult", "Adulto") + " · " + path(x.path)
+    }
+    fun startAs() = s("How you startin'?", "How to start?", "¿Cómo empezar?")
+    fun hats() = s("Hats", "Hats", "Sombreros")
+    fun light() = s("Time of day", "Time of day", "Hora del día")
+    fun light(x: Light) = when (x) { Light.REAL -> s("Real time", "Real time", "Hora real"); Light.DAY -> s("Always day", "Always day", "Siempre día"); Light.NIGHT -> s("Always night", "Always night", "Siempre noche") }
+    fun sky() = s("Weather", "Weather", "Clima")
+    fun sky(x: Weather?) = when (x) { null -> s("Comes and goes", "Changes by itself", "Cambia solo"); Weather.CLEAR -> s("Always clear", "Always clear", "Siempre despejado"); Weather.HEAT -> s("Always hot", "Always hot", "Siempre calor"); Weather.STORM -> s("Always stormy", "Always stormy", "Siempre tormenta") }
+    fun game(g: Games) = when (g) {
+        Games.CATCH -> s("Taco Catch", "Taco Catch", "Atrapa Tacos"); Games.ECHO -> s("Moth Echo", "Moth Echo", "Eco de Polillas"); Games.RUN -> s("Run & Jump", "Run & Jump", "Corre y Salta"); Games.SONG -> s("Bell Tune", "Bell Tune", "Campanas")
+        Games.POUNCE -> s("Pounce", "Pounce", "Al Ataque"); Games.BALANCE -> s("Log Balance", "Log Balance", "Equilibrio"); Games.FREEZE -> s("Hawk Freeze", "Hawk Freeze", "¡Halcón!")
+    }
     fun pickEgg() = s("Pick your egg", "Pick an egg", "Elige un huevo")
     fun rubEgg() = s("Tap to warm it", "Tap to warm it", "Toca para calentar")
     fun hatched() = s("Well, howdy!", "It hatched!", "¡Nació!")
