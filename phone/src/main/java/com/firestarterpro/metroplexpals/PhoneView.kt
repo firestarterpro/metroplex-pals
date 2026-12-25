@@ -53,7 +53,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     init { isFocusable = true; host.report?.let { guest(it) }; setOnApplyWindowInsetsListener { _, i -> val b = i.getInsets(WindowInsets.Type.systemBars() or WindowInsets.Type.displayCutout()); insetTop = b.top; insetBottom = b.bottom; insetLeft = b.left; insetRight = b.right; invalidate(); i } }
     private val nextFrame = Runnable { invalidate() }
     fun resume() { running = true; lastFrame = 0; tickAt = 0; invalidate() }
-    fun pause() { running = false; reins.x = 0f; reins.y = 0f; reins.hold = false; moves.held = false; fingers.clear(); stick = -1; stickDx = 0f; stickDy = 0f; if (wide != null) { paused = true; hushed = true }; if (playing) quiet(); if (mini != null) { mini = null } }
+    fun pause() { running = false; reins.x = 0f; reins.y = 0f; reins.hold = false; moves.held = false; fingers.clear(); stick = -1; stickDx = 0f; stickDy = 0f; if (wide != null) { paused = true; hushed = true }; if (playing) quiet(); if (mini != null) { mini = null; keepScreenOn = false } }
     fun say(s: String, forMs: Long = 2800) { said = s; saidUntil = ms + forMs; invalidate() }
 
     // ---- the watch's pal ----

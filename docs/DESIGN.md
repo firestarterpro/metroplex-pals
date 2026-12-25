@@ -71,6 +71,9 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **Heart rate stays on the watch.** The first plan sent the current beats per minute to the phone during a game. How still your hand is does the same job in Critter Watch, needs no permission, and never rewards a fast pulse.
 - **A lost message costs nothing.** During a game both sides send totals and states, never single events, so the next message makes up for a lost one.
 - **Requests say what is wanted,** not "switch it". "Focus off" that arrives late leaves focus off.
+- **The link is quick over Bluetooth and useless for live play without it.** Measured on a Pixel Watch 3 and a Pixel 10a: 66 ms there and back, slowest 5% from 139 ms, none of 500 lost. With Bluetooth off it was 5 to 7 seconds and growing. So live messages are only sent while the watch is near, the watch keeps its own heartbeat rhythm, and nothing needs a split-second tap on the wrist.
+- **Ten messages a second,** and twenty only while tilt steers. Twenty was no quicker, and the link cost the watch about 29 mA in the test.
+- **A paused game goes quiet,** so the watch returns to its own pal after six seconds and can sleep. Critter Watch pauses itself after three minutes without a touch.
 - **Workout totals are not sent,** because the phone has no use for them.
 - **Critter Watch:** creeping on while an animal looks up startles it; freezing never does. A shaky hand only matters while you move, so it can be played on a bus. Animals keep to their own part of the forest and never follow. Water animals have a pool.
 - **Trail Drive** gets quicker as it goes. A person who pays attention brings home 9 of 10 or more in simulated drives, riding without the rope about 6, and doing nothing 2.
