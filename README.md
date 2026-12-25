@@ -80,7 +80,7 @@ Workouts and steps are only ever a bonus. Your pal does just as well if you play
 
 Needs a Wear OS 3 watch or newer. It isn't on the Play Store yet, so it has to be installed from a computer:
 
-1. Download the APK from [Releases](../../releases/latest).
+1. Download the APK from [Releases](../../releases/latest). The newest one, 0.2.0, is for the watch only and still has the old name, Metroplex Pals. Wild Ellum will install beside it as a new app.
 2. On the watch, turn on Developer options (tap Settings > System > About > Versions > Build number seven times), then turn on **ADB debugging** and **Wireless debugging**.
 3. Put the watch and the computer on the same Wi-Fi. With [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), run `adb pair` and then `adb connect` using the addresses the watch shows.
 4. Run `adb install -r` followed by the APK's file name.
