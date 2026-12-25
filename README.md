@@ -9,7 +9,7 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
 - **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
 - **Holiday scenery is up to you:** evenings in season, all day, never, or one favorite season for good. An alert can tell you when each season starts.
-- **Work out together.** Your pal runs in time with your heartbeat, and the watch can offer to start when it notices you exercising.
+- **Work out together, cartoon style.** Once your pulse passes about 100, or you walk briskly, your pal's legs blur into wheels and the world smears past. Every step fills a boost, and a full one sends your pal rocketing off the screen. The watch can offer to start when it notices you exercising.
 - **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
 - **No ads, no account, no internet permission.** Your pals are saved on the watch. Your heart rate is read only while a workout is open, and is never saved or sent.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
@@ -40,8 +40,10 @@ A free pixel pet for Wear OS watches. Ten Texas animals live a double life betwe
 | Swap Pals | Which pal is out. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
 | Play | Any of the seven games. The pal's own game comes first |
 | Style | Age and look, hats, scenery, time of day, weather. Dressing up never changes a pal's real age or how it grows |
-| Work out | A workout together. Swipe right to finish. It keeps counting while the screen is off |
-| Settings | Season alerts, workout spotting, the step bonus, vibration, sound and language. Anything that needs a permission asks when you turn it on |
+| Work out | A workout together. Your pulse and your steps set the speed, and steps fill the boost bar. Taps and the crown fill it too, so it works at a desk. Swipe right to finish. It keeps counting while the screen is off |
+| Settings | Season alerts, workout spotting (watch only), the step bonus, vibration, sound and language. Anything that needs a permission asks when you turn it on |
+
+![A boost from start to finish: at full speed, close to a boost, winding up, launching and skidding back in](docs/img/speed.png)
 
 Workouts and steps are only ever a bonus. Your pal does just as well if you play sitting down, and nothing here is health advice.
 
@@ -63,6 +65,8 @@ Needs a Wear OS 3 watch or newer. It isn't on the Play Store yet, so it has to b
 2. On the watch, turn on Developer options (tap Settings > System > About > Versions > Build number seven times), then turn on **ADB debugging** and **Wireless debugging**.
 3. Put the watch and the computer on the same Wi-Fi. With [Android platform-tools](https://developer.android.com/tools/releases/platform-tools), run `adb pair` and then `adb connect` using the addresses the watch shows.
 4. Run `adb install -r` followed by the APK's file name.
+
+The same file also installs on an Android 11 or newer phone. It shows the round picture in the middle of the screen, with touch in place of the crown. Pals on a phone and on a watch are separate for now.
 
 Menu names can differ a little between watches. It has only been tried on a Pixel Watch 3.
 

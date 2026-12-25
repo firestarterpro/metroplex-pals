@@ -19,7 +19,8 @@ Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief
 | `Critters.kt`, `Px.kt` | Drawing tools, lighting, outlines, hats and headphones |
 | `Games.kt` | Seven mini-games |
 | `Choices.kt` | Everything a player can set: looks, hats, seasons, scenery, light |
-| `Workout.kt` | Keeping time with a heartbeat, and noticing a brisk walk |
+| `Workout.kt` | The heartbeat, the cartoon speed and boosts made from pulse and steps, and noticing a brisk walk |
+| `Speed.kt` | Drawing the speed: smeared scenery, streaks, dust, flames, ribbons and the boost bar |
 | `Scenes.kt`, `Icons.kt`, `Words.kt` | Places, pictures and all the text |
 | `GameView.kt`, `MainActivity.kt` | The only Android parts: screen, touch, crown, sensors, sound and alerts |
 
@@ -48,3 +49,13 @@ Everything except the last row uses no Android code, so it is tested and preview
 - **Spotting a workout** uses two signals: the watch saying another app is tracking one, and 900 steps in ten minutes for a walk or run that nothing tracks. Lifting weights or cycling without a tracking app is not noticed. It asks at most once every three hours.
 - **Heart rate** is read only while the workout is on screen, and is never saved or sent. A workout is only ever a bonus, and counts for no more after an hour.
 - **Alerts** are set again after the watch restarts or the app updates.
+
+## Version 0.5.0: cartoon speed, and phones
+**Why:** the owner tried 0.4.0 with a real pulse. It worked, but it felt like a pal jogging beside you. They wanted a cartoon dash once the pulse reaches about 100, with steps adding speed and suspense.
+
+- **Speed** adds up two things. Pulse goes from nothing at 60 to full at 140. Steps from the last ten seconds add up to half as much again. Past 0.47 the legs become wheels: that is a pulse of about 100 alone, or a calm pulse with a brisk walk. Flames start at 0.95.
+- **The boost** fills by one for each step, or 1.25 at full speed. The first takes 60, and each one after takes 20 more, up to 140. A fast heart fills it slowly without steps, so a bike or weights still get there.
+- **Playing sitting down:** a tap counts as three steps and the crown counts too. A boost gives no reward beyond the show, so nobody has to chase a high heart rate.
+- **What still follows the heart:** the heart picture and the pal's bounce. The wheels turn at their own speed.
+- **Steps in a workout** come from the watch's step detector, which reports each step as it happens. They are asked for together with heart rate, and never saved.
+- **On a phone** the app is the same one, square in the middle of the screen with round edges. Touch stands in for the crown, and spotting workouts is hidden because only a watch can do it. This is not the companion app: nothing is shared between the phone and the watch yet.

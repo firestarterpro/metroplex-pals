@@ -1,5 +1,5 @@
 #!/bin/bash
-# Screenshots of the demo app (debug build, installed beside the real one). Usage: tools/shots.sh <watch serial> <home|games|choices>
+# Screenshots of the demo app (debug build, installed beside the real one). Usage: tools/shots.sh <watch serial> <home|games|choices|dash>
 # Sends no taps or swipes: the app opens each screen itself. A picture is only taken while the demo app is in front.
 A=/c/Android/Sdk/platform-tools/adb.exe; S="$1"; SET="${2:-home}"; O="preview/watch-$SET"; mkdir -p "$O"; P=com.firestarterpro.metroplexpals; D=/data/local/tmp/pals-$SET
 export MSYS_NO_PATHCONV=1; G="grub=80;hype=70;rest=60;commute=45"; C="mkdir -p $D; rm -f $D/*.png; input keyevent KEYCODE_WAKEUP; "
@@ -37,6 +37,18 @@ elif [ "$SET" = choices ]; then
   show 18-menu "$A1" 10 0.8 -1 menu "--ei pick 3"
   show 19-stats "$A1;workouts=3;workoutMin=71" 10 0.8 -1 stats
   show 20-night-light "$A1" 12 0.8 -1 none "--es light NIGHT"
+elif [ "$SET" = dash ]; then
+  A1="species=LACY;stage=ADULT;path=RANCH_HAND"; Z="zone=METRO"
+  show 01-calm "$A1" 10 4 -1 workout "--ei bpm 82"
+  show 02-pulse-104 "$A1" 10 5 -1 workout "--ei bpm 104"
+  show 03-steps-only "species=ROADRUNNER;stage=ADULT;path=RANCH_HAND" 10 6 -1 workout "--ef pace 2.5"
+  show 04-turbo "species=MUSTANG;stage=ADULT;path=STREETWISE;$Z" 20 5 -1 workout "--ei bpm 124 --ei md 805"
+  show 05-on-fire "species=BUNTING;stage=ADULT;path=HYBRID" 10 5 -1 workout "--ei bpm 150"
+  show 06-near "$A1" 10 4.1 -1 workout "--ei bpm 130 --ef pace 11"
+  show 07-wind-up "species=BOBCAT;stage=TEEN" 10 4.9 -1 workout "--ei bpm 130 --ef pace 11"
+  show 08-launch "species=ARMADILLO;stage=ADULT;path=RANCH_HAND" 10 6.1 -1 workout "--ei bpm 130 --ef pace 11"
+  show 09-after "species=BAT;stage=ADULT;path=HYBRID;$Z" 20 9.5 -1 workout "--ei bpm 118 --ef pace 11 --ei md 805"
+  show 10-longhorn "species=LONGHORN;stage=ADULT;path=RANCH_HAND" 18.6 5 -1 workout "--ei bpm 140"
 else
   for g in ARMADILLO LONGHORN BAT ROADRUNNER SLIDER MUSTANG LIZARD LACY BUNTING BOBCAT; do z=RANCH; case $g in ROADRUNNER|LACY|LONGHORN) z=METRO;; esac; h=11; [ $g = BAT ] && h=20
     show "$g" "species=$g;stage=TEEN;zone=$z" $h 3.4 -1 game; done
