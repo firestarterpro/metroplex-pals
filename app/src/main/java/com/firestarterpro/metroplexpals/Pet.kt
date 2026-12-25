@@ -135,6 +135,7 @@ class Engine(val hourAt: (Long) -> Int) {
     }
 
     fun pathFor(ranch: Int, metro: Int): Path {
+        if (ranch + metro == 0) return Path.NONE
         val share = ranch.toFloat() / (ranch + metro).coerceAtLeast(1)
         return when { share > 0.65f -> Path.RANCH_HAND; share < 0.35f -> Path.STREETWISE; else -> Path.HYBRID }
     }

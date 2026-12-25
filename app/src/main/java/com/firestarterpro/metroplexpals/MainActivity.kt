@@ -143,6 +143,8 @@ class MainActivity : Activity(), SensorEventListener {
         }
     }
 
+    /** Clips that are playing. Android may clean up a player that nothing points to and cut the sound off. */
+    private val clips = java.util.Collections.synchronizedSet(HashSet<android.media.MediaPlayer>())
     /** Drop-in audio slot: plays res/raw/<name>.ogg if present, otherwise falls back to Synth notes. */
     fun sfx(name: String, fallback: List<Note>) {
         if (!store.sound || getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
@@ -151,8 +153,9 @@ class MainActivity : Activity(), SensorEventListener {
         voice.execute {
             try {
                 android.media.MediaPlayer.create(this, id)?.apply {
-                    setOnCompletionListener { it.release() }
-                    setOnErrorListener { mp, _, _ -> mp.release(); true }
+                    clips += this
+                    setOnCompletionListener { clips -= it; it.release() }
+                    setOnErrorListener { mp, _, _ -> clips -= mp; mp.release(); true }
                     start()
                 }
             } catch (e: Exception) { android.util.Log.w("Pals", "Raw sfx $name failed: ${e.message}") }

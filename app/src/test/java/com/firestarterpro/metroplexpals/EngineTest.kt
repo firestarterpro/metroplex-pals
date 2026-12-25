@@ -19,6 +19,7 @@ class EngineTest {
     @Test fun `clocking in moves the commute without any steps`() { val p = hatched(); e.clockIn(p, noon); val n = e.tick(p, noon + 30); assertTrue(News.CLOCKED_OUT in n); assertTrue(p.commute >= 50) }
     @Test fun `arriving switches home and empties the commute`() { val p = hatched(); p.commute = 100f; e.arrive(p); assertEquals(Zone.METRO, p.zone); assertEquals(0f, p.commute) }
     @Test fun `where it lives decides what it becomes`() { assertEquals(Path.RANCH_HAND, e.pathFor(80, 20)); assertEquals(Path.STREETWISE, e.pathFor(20, 80)); assertEquals(Path.HYBRID, e.pathFor(50, 50)) }
+    @Test fun `a newborn has not leaned either way yet`() = assertEquals(Path.NONE, e.pathFor(0, 0))
     @Test fun `it grows up after three days and can retire after ten`() {
         val p = hatched(); var t = noon; repeat(3 * 24) { t += 60; e.tick(p, t); e.feed(p, Food.BRISKET); e.clean(p) }
         assertEquals(Stage.ADULT, p.stage); assertEquals(Path.RANCH_HAND, p.path); assertFalse(e.canRetire(p, t)); assertTrue(e.canRetire(p, noon + Engine.RETIRE_AT)); assertEquals(1, p.copy(legacy = e.retire(p)).legacyCount)

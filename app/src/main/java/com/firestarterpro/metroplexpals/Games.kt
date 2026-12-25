@@ -34,8 +34,9 @@ abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
         if (warmup > 0f) { warmup = max(0f, warmup - dt); m.clear(); return }
         time += dt; hurt = max(0f, hurt - dt); step(dt, m); m.clear()
     }
-    protected fun win(n: Int = 1, x: Float = 57f, y: Float = 54f) { score += n; buzzes += Buzz.TICK; sounds += Sfx.win; pops += Pop("+$n", x, y, .65f, true) }
-    protected fun lose(n: Int = 2, x: Float = 57f, y: Float = 54f) { score = max(0, score - n); hurt = .6f; buzzes += Buzz.THUD; sounds += Sfx.lose; pops += Pop("-$n", x, y, .7f, false) }
+    /** `x` and `y` are where it happened. `chime` is off when the game plays its own sound for it. */
+    protected fun win(x: Float, y: Float, n: Int = 1, chime: Boolean = true) { score += n; buzzes += Buzz.TICK; if (chime) sounds += Sfx.win; pops += Pop("+$n", x, y, .65f, true) }
+    protected fun lose(x: Float, y: Float, n: Int = 2) { val lost = minOf(n, score); score -= lost; hurt = .6f; buzzes += Buzz.THUD; sounds += Sfx.lose; if (lost > 0) pops += Pop("-$lost", x, y, .7f, false) }
     protected fun pose(t: Float, run: Boolean = false, look: Int = 0, mood: Mood = Mood.OK, trick: Float = 0f) = Pose(t, if (hurt > 0) Mood.SAD else mood, stage, p.path, run = run, lookY = look, zone = p.zone, trick = trick)
     protected fun flash(o: Px) { if (hurt > 0 && (hurt * 12).toInt() % 2 == 0) o.shade(rgb(0xE0483E), .22f) }
 
@@ -81,7 +82,7 @@ class Catch(p: Pet, rnd: Random, private val dark: Boolean) : MiniGame(p, rnd, 2
         if (dark) { val r0 = ring; ring += dt * 85; for (d in drops) { val r = sqrt((d.x - x) * (d.x - x) + (d.y - 70) * (d.y - 70)); if (r in r0..ring) d.seen = .75f else d.seen -= dt }; if (ring > 105) { ring = 0f; sounds += Animals.of(p.species).voice.take(1) } }
         val it = drops.iterator()
         while (it.hasNext()) { val d = it.next(); d.y += d.v * dt; if (!d.good && !dark) d.x += sin(time * 5 + d.v) * dt * 14
-            if (d.y in 70f..96f && abs(d.x - x) < 14) { it.remove(); if (d.good) win() else lose() } else if (d.y > 104) it.remove() }
+            if (d.y in 70f..96f && abs(d.x - x) < 14) { it.remove(); if (d.good) win(d.x, 66f) else lose(d.x, 66f) } else if (d.y > 104) it.remove() }
     }
     override fun draw(o: Px, c: Critters, t: Float) {
         if (dark) { o.shade(rgb(0x05060F), .74f); for (a in 0 until 220) { val k = a / 220f * 2 * PI.toFloat(); o.p((x + cos(k) * ring).toInt(), (70 + sin(k) * ring).toInt(), mix(rgb(0x9BE8FF), rgb(0x05060F), ring / 120)) } }
@@ -110,8 +111,8 @@ class Run(p: Pet, rnd: Random) : MiniGame(p, rnd, 24f) {
         if (gap <= 0 && time < length - 2.2f) { gap = 62f + rnd.nextFloat() * 40; things += Thing(120f, rnd.nextInt(2), 0f); if (rnd.nextInt(3) > 0) things += Thing(120f + 6, 2, 27f) }
         val it = things.iterator()
         while (it.hasNext()) { val o = it.next(); o.x -= dx * if (o.kind == 1) 1.15f else 1f
-            if (!o.done && o.kind == 2) { if (abs(o.x - at) < 12 && abs(y + 14 - o.h) < 17 && y > 6) { o.done = true; win() } }
-            else if (!o.done && abs(o.x - at) < 8 && y < 9) { o.done = true; lose(1) } else if (!o.done && o.x < at - 11) { o.done = true; win() }
+            if (!o.done && o.kind == 2) { if (abs(o.x - at) < 12 && abs(y + 14 - o.h) < 17 && y > 6) { o.done = true; win(at + 14, feet - o.h - 22) } }
+            else if (!o.done && abs(o.x - at) < 8 && y < 9) { o.done = true; lose(at, feet - 36f, 1) } else if (!o.done && o.x < at - 11) { o.done = true; win(at - 10, feet - 36f) }
             if (o.x < -14 || o.kind == 2 && o.done) it.remove() }
     }
     override fun draw(o: Px, c: Critters, t: Float) {
@@ -136,7 +137,7 @@ class Song(p: Pet, rnd: Random) : MiniGame(p, rnd, 28f) {
         if (listen) { if (wait <= 0) { if (at < tune.size) { ring(tune[at++]); wait = max(.36f, .56f - tune.size * .03f) } else { listen = false; at = 0 } }; return }
         for ((x, _) in m.taps) { if (listen || wait > 0) continue
             val i = if (x < 42) 0 else if (x < 72) 1 else 2; ring(i)
-            if (i == tune[at]) { if (clean) win(); if (++at == tune.size) { tune += rnd.nextInt(3); clean = true; again(.9f) } } else { lose(1); clean = false; again(1.1f) } }
+            if (i == tune[at]) { if (clean) win(xs[i], ys[i] + 22, chime = false); if (++at == tune.size) { tune += rnd.nextInt(3); clean = true; again(.9f) } } else { lose(xs[i], ys[i] + 22, 1); clean = false; again(1.1f) } }
     }
     private fun again(s: Float) { listen = true; at = 0; wait = s }
     override fun draw(o: Px, c: Critters, t: Float) {
@@ -155,7 +156,7 @@ class Pounce(p: Pet, rnd: Random) : MiniGame(p, rnd, 24f) {
         leap = max(0f, leap - dt * 3.2f); hit -= dt; val fast = time / length
         if (spot < 0) { wait -= dt; if (wait <= 0 && time < length - 1) { spot = rnd.nextInt(3); bad = rnd.nextInt(100) < 26; up = 0f; stay = 1.35f - fast * .6f } } else { up += dt; if (up > stay) { spot = -1; wait = .3f + rnd.nextFloat() * .4f } }
         m.taps.lastOrNull()?.let { (x, _) -> val i = if (x < 41) 0 else if (x < 73) 1 else 2; from = 57f; to = xs[i]; leap = 1f
-            if (i == spot && hit <= 0) { if (bad) lose() else win(); hit = .35f; spot = -1; wait = .45f } else buzzes += Buzz.SOFT }
+            if (i == spot && hit <= 0) { if (bad) lose(xs[i], ys[i] - 14) else win(xs[i], ys[i] - 14); hit = .35f; spot = -1; wait = .45f } else buzzes += Buzz.SOFT }
     }
     override fun draw(o: Px, c: Critters, t: Float) {
         // Something for the middle spot to stand on: a loading dock in town, stacked hay at the ranch.
@@ -177,7 +178,7 @@ class Balance(p: Pet, rnd: Random) : MiniGame(p, rnd, 24f) {
         if (splash > 0) { splash -= dt; if (splash <= 0) { b = 0f; v = 0f }; return }
         val wind = sin(time * 1.3f + ph) * .9f + sin(time * 2.9f + ph * 2) * .7f; gust = wind; val push = (m.tilt * .62f + m.crown * .035f + (m.drag?.let { (it - 57) / 14 } ?: 0f)).coerceIn(-4f, 4f)
         v += (b * (1.6f + time * .05f) + wind + push) * dt; v *= 1 - .55f * dt; b += v * dt * 1.35f
-        if (abs(b) > 1.15f) { lose(); splash = .9f; good = 0f; buzzes += Buzz.SWEEP } else if (abs(b) < .62f) { good += dt; if (good >= 1f) { good -= 1f; win() } }
+        if (abs(b) > 1.15f) { lose(57 + b * 27, 50f); splash = .9f; good = 0f; buzzes += Buzz.SWEEP } else if (abs(b) < .62f) { good += dt; if (good >= 1f) { good -= 1f; win(57 + b * 27, 50f) } }
     }
     override fun draw(o: Px, c: Critters, t: Float) {
         val sea = if (metro) rgb(0x3F7FA6) else rgb(0x4E9DB8)
@@ -192,17 +193,17 @@ class Balance(p: Pet, rnd: Random) : MiniGame(p, rnd, 24f) {
     override fun bot(m: Moves) { m.tilt = (-b * 6 - v * 4).coerceIn(-7f, 7f) }
 }
 
-/** Creep up on the ants with the crown or taps. When the hawk's shadow passes, do not move. */
+/** Creep up on the ants with the crown, taps or a held finger. When the hawk's shadow passes, do not move: it keeps taking points until you stop. */
 class Freeze(p: Pet, rnd: Random) : MiniGame(p, rnd, 28f) {
-    private var x = 28f; private var right = true; private var hawk = 0; private var left = 2.2f; private var moving = 0f; private var caught = false
+    private var x = 28f; private var right = true; private var hawk = 0; private var left = 2.2f; private var moving = 0f; private var spared = 0f
     /** 0 all clear, 1 shadow coming, 2 hawk watching. */
     val danger get() = hawk
     override fun step(dt: Float, m: Moves) {
-        left -= dt; if (left <= 0) { hawk = (hawk + 1) % 3; caught = false; left = when (hawk) { 0 -> 1.5f + rnd.nextFloat() * 1.6f; 1 -> .75f; else -> 1.2f + rnd.nextFloat() }; if (hawk == 1) { buzzes += Buzz.HEART; sounds += listOf(Note(2600, 1700, 260, 20, Wave.SOFT, .03f)) } }
-        val go = (abs(m.crown) * .07f + m.taps.size * 5f + if (m.held) 2.4f else 0f).coerceAtMost(3.4f + m.taps.size * 3f); moving = if (go > .05f) .16f else moving - dt
+        left -= dt; spared -= dt; if (left <= 0) { hawk = (hawk + 1) % 3; spared = 0f; left = when (hawk) { 0 -> 1.5f + rnd.nextFloat() * 1.6f; 1 -> .75f; else -> 1.2f + rnd.nextFloat() }; if (hawk == 1) { buzzes += Buzz.HEART; sounds += listOf(Note(2600, 1700, 260, 20, Wave.SOFT, .03f)) } }
+        val go = (abs(m.crown) * .07f + m.taps.size * 5f).coerceAtMost(3.4f + m.taps.size * 3f) + if (m.held) 72 * dt else 0f; moving = if (go > .05f) .16f else moving - dt
         if (go <= .05f) return
-        if (hawk == 2) { if (!caught && go > .3f) { caught = true; lose(); x = if (right) 28f else 86f }; return }
-        x += if (right) go else -go; if (right && x >= 86 || !right && x <= 28) { right = !right; win(2); buzzes += Buzz.CHOMP }
+        if (hawk == 2) { if (spared <= 0 && go > .3f) { spared = .6f; lose(x, 62f); x = if (right) 28f else 86f }; return }
+        x += if (right) go else -go; if (right && x >= 86 || !right && x <= 28) { right = !right; win(x, 62f, 2); buzzes += Buzz.CHOMP }
     }
     override fun draw(o: Px, c: Critters, t: Float) {
         val ax = if (right) 90 else 16; for (i in 0..2) o.blit(Props.ant, ax + (i - 1) * 7 + (sin(t * 7 + i) * 1.5f).toInt(), 90 + i % 2 * 4 - i, flipX = right)

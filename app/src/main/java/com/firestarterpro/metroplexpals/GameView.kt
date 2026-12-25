@@ -96,7 +96,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         go(Mode.MENU)
     }
     private fun foodRes(f: Food) = when (f) {
-        Food.BREAKFAST_TACO -> "icon_food_pancakes"; Food.KOLACHE -> "icon_berry_pie"; Food.BRISKET -> "icon_food_bbq_brisket"; Food.SWEET_TEA -> "icon_food_sweet_tea"
+        Food.BREAKFAST_TACO -> "icon_taco"; Food.KOLACHE -> "icon_berry_pie"; Food.BRISKET -> "icon_food_bbq_brisket"; Food.SWEET_TEA -> "icon_food_sweet_tea"
         Food.TRUCK_TACO -> "icon_taco"; Food.RAMEN -> "icon_ramen"; Food.CORNER_SNACK -> "icon_food_boba"; Food.COFFEE -> "icon_iced_coffee"
     }
     private fun openFood() {
@@ -147,13 +147,13 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     }
 
     // ---- input ----
-    private var downX = 0f; private var downY = 0f; private var held = false
-    private val hold = Runnable { if (mode == Mode.HOME && pet?.stage != Stage.EGG) { held = true; clockIn() } }
+    private var downX = 0f; private var downY = 0f; private var downMode = Mode.HOME; private var held = false
+    private val hold = Runnable { if (downMode == Mode.HOME && mode == Mode.HOME && pet?.stage != Stage.EGG) { held = true; clockIn() } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
         when (e.actionMasked) {
-            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n } }
+            MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; downMode = mode; held = false; postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n } }
             MotionEvent.ACTION_MOVE -> {
                 if (abs(e.x - downX) + abs(e.y - downY) > width * .06f) removeCallbacks(hold)
                 if (mode == Mode.GAME) moves.drag = e.x / width * n
@@ -161,7 +161,8 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
             }
             MotionEvent.ACTION_CANCEL -> { removeCallbacks(hold); moves.held = false }
             MotionEvent.ACTION_UP -> {
-                removeCallbacks(hold); moves.held = false; if (held) return true
+                removeCallbacks(hold); moves.held = false
+                if (held || mode != downMode) return true // The screen changed under the finger, for example when a game ran out: that touch was not meant for the new one.
                 val dx = e.x - downX; val dy = e.y - downY; val far = width * .14f
                 when {
                     abs(dx) < far && abs(dy) < far -> tap(e.x / width * n, e.y / height * n)
@@ -308,13 +309,21 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
 
     private fun scene(p: Pet, t: Float) {
         val w = eng.weather(p, now)
-        val bgName = if (mode == Mode.HOME && p.event == Event.NONE) {
+        // These three events have scenery of their own, and the games move over the drawn scene.
+        val bgName = if (mode != Mode.GAME && p.event != Event.CREEK && p.event != Event.FOOD_TRUCK && p.event != Event.FAIR) {
             val dark = Scenes.dark(hour) > .5f
             if (p.zone == Zone.RANCH) (if (dark) "bg_ranch_night" else "bg_ranch_day")
             else promoBackdrop().ifEmpty { if (dark) "bg_metro_night" else "bg_metro_day" }
         } else ""
         val pxBg = if (bgName.isNotEmpty()) bgPixels(bgName) else null
-        if (pxBg != null) { System.arraycopy(pxBg, 0, o.a, 0, o.a.size); return }
+        if (pxBg != null) {
+            when (w) {
+                Weather.CLEAR -> System.arraycopy(pxBg, 0, o.a, 0, o.a.size)
+                Weather.STORM -> { val c = rgb(0x2B3244); for (i in pxBg.indices) o.a[i] = mix(pxBg[i], c, .5f) }
+                Weather.HEAT -> { val c = rgb(0xFFD98A); for (i in pxBg.indices) o.a[i] = mix(pxBg[i], c, .18f) }
+            }
+            return
+        }
         if (p.zone == Zone.RANCH) Scenes.ranch(o, t, hour, w, p.event == Event.CREEK) else Scenes.metro(o, t, hour, w, p.event == Event.FOOD_TRUCK, p.event == Event.FAIR)
     }
 
@@ -423,14 +432,13 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
                 bar(c, words.restBar(), p.rest / 100f, .62f, Scenes.REST)
                 val r = p.ranchMin * 100 / (p.ranchMin + p.metroMin).coerceAtLeast(1)
                 val trend = if (p.stage == Stage.ADULT) words.path(p.path) else words.path(eng.pathFor(p.ranchMin, p.metroMin))
-                line(c, "${words.zone(Zone.RANCH)} $r% · $trend", .72f, .046f, wide = .72f)
+                line(c, if (p.ranchMin + p.metroMin == 0) words.zone(p.zone) else "${words.zone(Zone.RANCH)} $r% · $trend", .72f, .046f, wide = .72f)
                 val hi = store.best(Animals.of(p.species).game); if (hi > 0) line(c, words.best(hi), .80f, .048f, Scenes.RAIL, .5f)
                 if (p.legacyCount > 0) line(c, "★".repeat(p.legacyCount.coerceAtMost(6)), .87f, .05f, Scenes.RAIL, .4f)
             }
-            ms < saidUntil -> line(c, said, .24f, .064f, box = true, wide = .7f)
             mode == Mode.GAME -> {
                 val g = game
-                line(c, "${g?.score ?: 0}", .2f, .11f, Scenes.RAIL)
+                if (ms < saidUntil) line(c, said, .24f, .064f, box = true, wide = .7f) else line(c, "${g?.score ?: 0}", .2f, .11f, Scenes.RAIL)
                 if (g != null && g.warmup > 0f) line(c, if (g.warmup > .22f) words.ready() else words.go(), .52f, .095f, if (g.warmup > .22f) Color.WHITE else Scenes.RAIL, box = true)
                 g?.pops?.forEach { pop ->
                     text.textSize = height * .065f; val px2 = pop.x / n * width; val py2 = pop.y / n * height
@@ -438,6 +446,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
                     text.color = if (pop.good) 0xFF7CFF6B.toInt() else 0xFFFF5A5A.toInt(); c.drawText(pop.text, px2, py2, text)
                 }
             }
+            ms < saidUntil -> line(c, said, .24f, .064f, box = true, wide = .7f)
             mode == Mode.HOME && p.stage == Stage.EGG -> line(c, words.rubEgg(), .24f, .064f, box = true)
             mode == Mode.HOME -> {
                 if (eng.clockedIn(p, now)) line(c, "${words.focus(p.zone)} ${words.minutes((p.clockInUntil - now).toInt())}", .24f, .064f, box = true)
