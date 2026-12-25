@@ -346,6 +346,7 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
     // ---- frames ----
     private fun sleeping(p: Pet) = p.asleep || (night && ms > awakeUntil && !eng.clockedIn(p, now))
 
+    private val nextFrame = Runnable { invalidate() }
     override fun onDraw(c: Canvas) {
         val m = ms; val dt = if (lastFrame == 0L) .03f else ((m - lastFrame) / 1000f).coerceAtMost(.2f); lastFrame = m; val t = (m % 3_600_000) / 1000f
         pet?.let { p -> if (m > tickAt) { tickAt = m + 5000; hear(eng.tick(p, now)); greet() } }
@@ -357,7 +358,9 @@ class GameView(private val host: MainActivity, private val store: Store) : View(
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
         words(c, p, t)
-        if (running) postInvalidateDelayed(if (mode == Mode.GAME || mode == Mode.RIDE || mode == Mode.WORKOUT || abs(slide) > .05f) 33 else 70)
+        // One booking at a time, or every interruption would leave one more loop running. Fast scenes count the drawing time in; calm ones rest after it, to save the battery.
+        val quick = mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f || mode == Mode.WORKOUT && dash.whirl
+        removeCallbacks(nextFrame); if (running) postDelayed(nextFrame, if (quick) (33 - (ms - m)).coerceAtLeast(1) else if (mode == Mode.WORKOUT) 33 else 70)
     }
 
     private fun resBmp(name: String): Bitmap? {
