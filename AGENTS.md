@@ -10,5 +10,5 @@ Agent rules: follow [firestarterpro/stacks-attacks `AGENTS.md`](https://github.c
 - It must stay fun sitting down. Steps are only ever a bonus.
 - Plain Android views and Kotlin, no UI libraries. Only `GameView.kt` and `MainActivity.kt` may use Android classes; everything else is tested and previewed on the PC.
 - One file per animal in `animals/`. New `Species` go at the end of the list, never in the middle. See "Add a pal" in the README.
-- Try things on a watch with the debug build (Pals Demo), never by replacing the real app's data. Do not send taps or swipes over ADB: they can land on the lock screen. `tools/shots.sh` opens screens without them.
+- Try things on a watch with the debug build (Pals Demo), never by replacing the real app's data. Taps and swipes over ADB are approved (owner, 2026-12-25), but only while Pals Demo is in front: check before each batch. If the watch is locked, stop and ask the owner to unlock it. Never enter or guess the pattern. `tools/shots.sh` takes pictures without any touches.
 - The signing key is outside the repo. Never commit it. Losing it means nobody can update their copy.
