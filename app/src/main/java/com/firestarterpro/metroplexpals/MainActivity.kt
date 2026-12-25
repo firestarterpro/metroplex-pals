@@ -10,23 +10,20 @@ import android.app.PendingIntent
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.pm.ActivityInfo
 import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
-import android.media.AudioAttributes
-import android.media.AudioFormat
-import android.media.AudioManager
-import android.media.AudioTrack
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
-import android.os.VibrationEffect
-import android.os.VibrationEffect.Composition
-import android.os.Vibrator
+import android.view.Gravity
+import android.widget.FrameLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import android.window.OnBackInvokedCallback
@@ -38,16 +35,19 @@ import androidx.health.services.client.data.DataType
 import androidx.health.services.client.data.PassiveListenerConfig
 import androidx.health.services.client.data.UserActivityInfo
 import androidx.health.services.client.data.UserActivityState
+import com.google.android.gms.wearable.DataEvent
+import com.google.android.gms.wearable.DataEventBuffer
+import com.google.android.gms.wearable.MessageEvent
+import com.google.android.gms.wearable.WearableListenerService
 import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
-import java.util.concurrent.ArrayBlockingQueue
-import java.util.concurrent.ThreadPoolExecutor
+import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.roundToInt
 
-/** Saved on the watch only. Nothing leaves it. */
+/** Saved on the watch. Only the pals ever leave it, and only for the player's own phone once its app has been heard from: see [Phone]. */
 class Store(ctx: Context) {
     private val sp = ctx.getSharedPreferences("pals", Context.MODE_PRIVATE)
     val engine = Engine { Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).hour }.also { it.sky = Weather.entries.find { w -> w.name == sp.getString("sky", null) } }
@@ -60,6 +60,24 @@ class Store(ctx: Context) {
     fun park(p: Pet) { if (!frozen) sp.edit().putString("park_${p.species}", Save.write(p)).apply() }
     fun parked(k: Species): Pet? = if (frozen) null else Save.read(sp.getString("park_$k", null))
     fun unpark(k: Species) { if (!frozen) sp.edit().remove("park_$k").apply() }
+    /** Every pal here, with the requests already dealt with. A screen passes the pal it holds, which can be ahead of the saved one. */
+    fun barn(out: Pet? = load()) = Barn(out, Species.entries.mapNotNull { k -> parked(k)?.let { k to it } }.toMap(LinkedHashMap()), legacy).also { it.readDone(sp.getString("done", null)) }
+    /** The whole barn in one write, so a restart in between can never count a request twice. It is on the disk before the phone hears the answer. */
+    fun save(b: Barn) {
+        if (frozen) return
+        val e = sp.edit(); b.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) b.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k")
+        e.putString("legacy", b.legacy).putString("done", b.doneText()).commit()
+    }
+    /** An egg cannot work out. When the phone brings one out during a workout, the pal that leaves gets its minutes first. */
+    fun cool(was: Pet?, b: Barn) { if (sweatFrom == 0L || was == null || was === b.pet || b.pet?.stage != Stage.EGG) return; engine.workout(was, (sweatSeen - sweatFrom).coerceIn(0, 600).toInt()); sweat(0, 0) }
+    /** True once a phone's requests have been heard. Until then nothing is ever sent. */
+    var paired: Boolean get() = sp.getBoolean("paired", false); set(v) { if (!frozen) sp.edit().putBoolean("paired", v).apply() }
+    /** The wild animals that live on the phone's ranch, as it last said. */
+    var friends: List<String> get() = if (frozen) emptyList() else sp.getString("friends", "").orEmpty().split(",").filter { it.isNotEmpty() }; set(v) { if (!frozen) sp.edit().putString("friends", v.joinToString(",")).apply() }
+    /** Numbers the reports. It keeps up with the clock, so it only goes up even if the app is removed and put back. */
+    fun nextSeq(): Long = maxOf(sp.getLong("seq", 0) + 1, System.currentTimeMillis()).also { sp.edit().putLong("seq", it).apply() }
+    /** The last game on the phone that this watch knew about, so each is offered once at most. */
+    var offered: Long get() = sp.getLong("offered", 0); set(v) { if (!frozen) sp.edit().putLong("offered", v).apply() }
     var sound: Boolean get() = sp.getBoolean("sound", true); set(v) = sp.edit().putBoolean("sound", v).apply()
     var legacy: String get() = sp.getString("legacy", "") ?: ""; set(v) = sp.edit().putString("legacy", v).apply()
     var lang: Lang get() = Lang.entries[sp.getInt("lang", Lang.EN.ordinal).coerceIn(0, 2)]; set(v) = sp.edit().putInt("lang", v.ordinal).apply()
@@ -91,17 +109,22 @@ class Store(ctx: Context) {
 }
 
 class MainActivity : Activity(), SensorEventListener {
+    /** The same game on a phone: a round window, and touch where the watch has its crown. */
+    val phone by lazy { !packageManager.hasSystemFeature(PackageManager.FEATURE_WATCH) }
     private lateinit var store: Store
     private lateinit var view: GameView
     private val sensors by lazy { getSystemService(SensorManager::class.java) }
-    private val vib by lazy { getSystemService(Vibrator::class.java) }
     private var trap: OnBackInvokedCallback? = null
 
     override fun onCreate(b: Bundle?) {
-        super.onCreate(b); store = Store(this); view = GameView(this, store); setContentView(view); demo(intent)
+        super.onCreate(b); store = Store(this); view = GameView(this, store); Phone.screen = view
+        if (phone) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT // Tilting is a control, so the picture must not turn with it.
+        setContentView(view, FrameLayout.LayoutParams(-1, -1, Gravity.CENTER)); demo(intent)
         if (b == null && intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY == 0) alert(intent)
         if (store.spot) Spots.watch(this, true)
+        Phone.catchUp(this)
     }
+    override fun onDestroy() { super.onDestroy(); if (Phone.screen === view) Phone.screen = null }
     override fun onNewIntent(i: Intent) { super.onNewIntent(i); demo(i); alert(i) }
     /** Opens what an alert was about. */
     private fun alert(i: Intent?) { when (i?.getStringExtra("go")) { "scenery" -> view.openScenery(); "workout" -> workout(i.getLongExtra("since", 0)) } }
@@ -114,19 +137,19 @@ class MainActivity : Activity(), SensorEventListener {
         view.autoplay = i?.getBooleanExtra("auto", false) == true; i?.getFloatExtra("act", -1f)?.let { view.demoAct = it }
         if (i?.hasExtra("hour") == true) view.demoHour = i.getFloatExtra("hour", 12f)
         if (store.frozen && i != null) { view.scenery = Scenery.read(i.getStringExtra("scenery")); view.light = Light.valueOf(i.getStringExtra("light") ?: "REAL"); view.demoDay = if (i.hasExtra("md")) i.getIntExtra("md", 101) else 805 }
-        view.demoBpm = i?.getIntExtra("bpm", 0) ?: 0
+        view.demoBpm = i?.getIntExtra("bpm", 0) ?: 0; view.demoSteps = i?.getFloatExtra("pace", 0f) ?: 0f
         i?.getStringExtra("open")?.let { view.demoOpen(it, i.getIntExtra("pick", 0)) }
     }
 
     override fun onResume() {
-        super.onResume(); getSystemService(NotificationManager::class.java).let { for (id in listOf(1, Seasons.ID, Spots.ID)) it.cancel(id) }; Hollers.cancel(this); view.resume(); listen()
-        Seasons.schedule(this, store)
+        super.onResume(); getSystemService(NotificationManager::class.java).let { for (id in listOf(1, Seasons.ID, Spots.ID, Phone.ID)) it.cancel(id) }; Hollers.cancel(this); view.resume(); listen()
+        Seasons.schedule(this, store); Phone.report(this)
     }
     private fun listen() {
         if (store.steps && allowed(Manifest.permission.ACTIVITY_RECOGNITION)) sensors.getDefaultSensor(Sensor.TYPE_STEP_COUNTER)?.let { sensors.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
         if (view.mode == GameView.Mode.WORKOUT) pulse(true)
     }
-    override fun onPause() { super.onPause(); sensors.unregisterListener(this); view.hinted(); view.pause(); if (store.hollers && !store.frozen) Hollers.schedule(this, store) }
+    override fun onPause() { super.onPause(); sensors.unregisterListener(this); view.hinted(); view.pause(); if (store.hollers && !store.frozen) Hollers.schedule(this, store); Phone.report(this) }
 
     // ---- sensors ----
     fun tiltOn(on: Boolean) {
@@ -142,16 +165,22 @@ class MainActivity : Activity(), SensorEventListener {
         val h = sensors.getDefaultSensor(Sensor.TYPE_HEART_RATE); if (h != null && !on) sensors.unregisterListener(this, h)
         feeling = on && h != null && allowed(heartPermission) && sensors.registerListener(this, h, SensorManager.SENSOR_DELAY_NORMAL)
         if (on && !feeling) android.util.Log.i("Pals", "No pulse: sensor ${if (h == null) "missing" else "found"}, ${if (allowed(heartPermission)) "allowed" else "not allowed"}")
+        val s = sensors.getDefaultSensor(Sensor.TYPE_STEP_DETECTOR) ?: return
+        if (!on) sensors.unregisterListener(this, s) else if (allowed(Manifest.permission.ACTIVITY_RECOGNITION)) sensors.registerListener(this, s, SensorManager.SENSOR_DELAY_GAME)
     }
     private var since = 0L
-    /** Asks for the heart rate the first time. A workout goes ahead without it too. */
+    /** Asks for the heart rate and steps the first time. A workout goes ahead without them too. */
     fun workout(from: Long = 0) {
         since = from
-        if (packageManager.hasSystemFeature(PackageManager.FEATURE_SENSOR_HEART_RATE) && !allowed(heartPermission)) requestPermissions(arrayOf(heartPermission), 3) else view.startWorkout(from)
+        val need = listOf(PackageManager.FEATURE_SENSOR_HEART_RATE to heartPermission, PackageManager.FEATURE_SENSOR_STEP_DETECTOR to Manifest.permission.ACTIVITY_RECOGNITION).filter { (has, p) -> packageManager.hasSystemFeature(has) && !allowed(p) }.map { it.second }
+        if (need.isNotEmpty()) requestPermissions(need.toTypedArray(), 3) else view.startWorkout(from)
     }
+    private var movedAt = 0L
     override fun onSensorChanged(e: SensorEvent) {
         if (e.sensor.type == Sensor.TYPE_HEART_RATE) { if (e.accuracy > SensorManager.SENSOR_STATUS_UNRELIABLE) view.heart.hear(e.values[0].roundToInt()); return }
-        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) { val x = e.values[0]; view.tilt = view.tilt * .7f + (if (kotlin.math.abs(x) < .7f) 0f else x) * .3f; return }
+        if (e.sensor.type == Sensor.TYPE_STEP_DETECTOR) { view.dash.steps(1f); return }
+        if (e.sensor.type == Sensor.TYPE_ACCELEROMETER) { val x = e.values[0]; view.tilt = view.tilt * .7f + (if (kotlin.math.abs(x) < .7f) 0f else x) * .3f
+            if (view.mode == GameView.Mode.ALONG) { view.still.hear(x, e.values[1], e.values[2], ((e.timestamp - movedAt) / 1e9f).coerceIn(0f, .2f), buzzing); movedAt = e.timestamp }; return }
         val total = e.values[0]; val base = store.stepBase; store.stepBase = total
         if (base in 0f..total) view.pet?.let { store.engine.steps(it, (total - base).toInt()) }
     }
@@ -192,58 +221,77 @@ class MainActivity : Activity(), SensorEventListener {
         view.refreshMenu()
     }
 
-    // ---- sound ----
-    private val voice = ThreadPoolExecutor(1, 1, 5, TimeUnit.SECONDS, ArrayBlockingQueue(1), ThreadPoolExecutor.DiscardOldestPolicy()).apply { allowCoreThreadTimeOut(true) }
-    /** Plays a few notes, unless sound is off here or the watch is silenced. */
-    fun sing(notes: List<Note>) {
-        if (!store.sound || notes.isEmpty() || getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        voice.execute {
-            try {
-                val d = Synth.render(notes)
-                val t = AudioTrack.Builder().setAudioAttributes(AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_GAME).setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build())
-                    .setAudioFormat(AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT).setSampleRate(Synth.RATE).setChannelMask(AudioFormat.CHANNEL_OUT_MONO).build())
-                    .setTransferMode(AudioTrack.MODE_STATIC).setBufferSizeInBytes(d.size * 2).build()
-                try { t.write(d, 0, d.size); t.play(); Thread.sleep(d.size * 1000L / Synth.RATE + 40) } finally { t.release() }
-            } catch (e: Exception) { android.util.Log.w("Pals", "No sound: ${e.message}") }
+    // ---- sound and touch ----
+    private val hands by lazy { Hands(this, { store.sound }, { store.buzz }) }
+    fun sing(notes: List<Note>) = hands.sing(notes)
+    fun sfx(name: String, fallback: List<Note>) = hands.sfx(name, fallback)
+    fun buzz(b: Buzz) = hands.buzz(b)
+    /** True until the last buzz is over. It shakes the motion sensor. */
+    val buzzing get() = SystemClock.elapsedRealtime() < hands.quietAt
+}
+
+/** The watch's end of the link to the player's phone, all of it on the main thread. The other end is PhoneActivity, and the rules are in the core's Link.kt and Care.kt. */
+object Phone {
+    const val ID = 5
+    private const val GAP = 2000L
+    private val main = Handler(Looper.getMainLooper()); private var air: Air? = null; private var node: String? = null
+    private fun air(c: Context) = air ?: Air(c).also { air = it }
+    /** The screen, from when it is made until it is gone, because it keeps its pal in memory all that time. Requests go to that pal and never to a second copy. */
+    var screen: GameView? = null
+    /** What the wrist last told the phone. Kept here so the totals go on if the screen is made again during a game. */
+    var felt: Feel? = null; private set
+
+    /** Reads what the phone left before this app was put on the watch. Only the newest is kept, and whatever was dealt with before does not count again. */
+    fun catchUp(c: Context) { val a = c.applicationContext; air(a).read(Paths.ASKS) { asked(a, it) } }
+    fun asked(c: Context, text: String) {
+        val v = screen; val s = v?.store ?: Store(c); if (s.frozen || Wire.read(text) == null) return
+        val asks = Outbox.read(text); val first = !s.paired; if (first) s.paired = true; Outbox.friends(text).let { if (it != s.friends) s.friends = it }
+        if (asks.isNotEmpty()) {
+            if (v != null) v.asked(asks) else { val b = s.barn(); val was = b.pet; if (Care(s.engine).work(b, asks, System.currentTimeMillis() / 60_000)) { s.cool(was, b); s.save(b) } }
+            // The same as when the app is opened and left: the old alert is out of date, and the next one is worked out again.
+            if (v?.running != true) { c.getSystemService(NotificationManager::class.java).cancel(1); if (s.hollers) Hollers.schedule(c, s) }
         }
+        if (first || asks.isNotEmpty()) report(c)
     }
 
-    /** Clips that are playing. Android may clean up a player that nothing points to and cut the sound off. */
-    private val clips = java.util.Collections.synchronizedSet(HashSet<android.media.MediaPlayer>())
-    /** Drop-in audio slot: plays res/raw/<name>.ogg if present, otherwise falls back to Synth notes. */
-    fun sfx(name: String, fallback: List<Note>) {
-        if (!store.sound || getSystemService(AudioManager::class.java).ringerMode != AudioManager.RINGER_MODE_NORMAL) return
-        val id = resources.getIdentifier(name, "raw", packageName)
-        if (id == 0) { sing(fallback); return }
-        voice.execute {
-            try {
-                android.media.MediaPlayer.create(this, id)?.apply {
-                    clips += this
-                    setOnCompletionListener { clips -= it; it.release() }
-                    setOnErrorListener { mp, _, _ -> clips -= mp; mp.release(); true }
-                    start()
-                }
-            } catch (e: Exception) { android.util.Log.w("Pals", "Raw sfx $name failed: ${e.message}") }
-        }
+    private var toldAt = 0L; private var due = false
+    /** Leaves the phone a fresh copy of the pals, at most one every two seconds. One that comes too soon waits, so the last change always gets there. */
+    fun report(c: Context) {
+        val v = screen; val s = v?.store ?: Store(c); if (due || s.frozen || !s.paired) return
+        val a = c.applicationContext; val t = SystemClock.elapsedRealtime(); val wait = if (toldAt == 0L) 0 else toldAt + GAP - t
+        if (wait > 0) { due = true; main.postDelayed({ due = false; report(a) }, wait); return }
+        toldAt = t; air(a).publish(Paths.REPORT, Report.of(if (v != null) s.barn(v.pet) else s.barn(), s.nextSeq(), System.currentTimeMillis() / 60_000).write())
     }
 
-    // ---- touch feedback ----
-    fun buzz(b: Buzz) {
-        if (!store.buzz || !vib.hasVibrator()) return
-        val low = if (Build.VERSION.SDK_INT >= 31) Composition.PRIMITIVE_LOW_TICK else Composition.PRIMITIVE_TICK; val thud = if (Build.VERSION.SDK_INT >= 31) Composition.PRIMITIVE_THUD else Composition.PRIMITIVE_CLICK
-        val click = Composition.PRIMITIVE_CLICK; val tick = Composition.PRIMITIVE_TICK; val rise = Composition.PRIMITIVE_QUICK_RISE
-        // primitive, strength, pause before it in ms
-        val s: List<Triple<Int, Float, Int>> = when (b) {
-            Buzz.TICK -> listOf(Triple(tick, .7f, 0)); Buzz.SOFT -> listOf(Triple(low, .5f, 0), Triple(low, .3f, 90))
-            Buzz.CHOMP -> List(5) { Triple(click, if (it % 2 == 0) .9f else .5f, if (it == 0) 0 else 260) }
-            Buzz.THUD -> listOf(Triple(thud, .8f, 0)); Buzz.HEART -> listOf(Triple(low, 1f, 0), Triple(low, .6f, 110), Triple(low, 1f, 420), Triple(low, .6f, 110))
-            Buzz.ROLL -> List(9) { Triple(low, 1f - it * .09f, 28 + it * 9) }; Buzz.WING -> List(7) { Triple(tick, .5f + (it % 2) * .4f, 45) }
-            Buzz.GALLOP -> List(8) { Triple(low, if (it % 2 == 0) .9f else .5f, if (it % 2 == 0) 110 else 55) }; Buzz.PURR -> List(12) { Triple(low, .35f + (it % 6) * .08f, 34) }
-            Buzz.SWEEP -> List(4) { Triple(low, .8f, 150) }; Buzz.CLACK -> listOf(Triple(click, .6f, 0), Triple(low, .7f, 90))
-            Buzz.PARTY -> listOf(Triple(rise, .7f, 0), Triple(click, 1f, 40), Triple(click, .8f, 90), Triple(thud, .8f, 60))
+    /** Sends the wrist's side of a game. It never holds a heart rate. */
+    fun feel(c: Context, f: Feel) { felt = f; air(c).send(Paths.FEEL, f.write(), node) }
+    fun sense(c: Context, s: Sense, from: String) {
+        val v = screen; if (v?.store?.frozen == true) return; node = from; val here = v?.running == true; if (here) v?.sense(s)
+        val nm = c.getSystemService(NotificationManager::class.java); if (s.scene == Outing.NONE) { if (!here) nm.cancel(ID); return }
+        if (s.game == offer) return; offer = s.game
+        val st = v?.store ?: Store(c); if (st.offered == s.game) return; st.offered = s.game
+        if (here || !st.paired || !nm.areNotificationsEnabled()) return
+        val w = Pocket(st.lang); Alerts.post(c, ID, "Phone games", w.along, w.alongTap, Intent(c, MainActivity::class.java), 120_000, quiet = true)
+    }
+    /** The same as the saved one, because messages come ten times a second. */
+    private var offer = 0L
+}
+
+/** Android starts this when the phone leaves requests or sends a message, even while the app is closed. */
+class PhoneService : WearableListenerService() {
+    private val main by lazy { Handler(mainLooper) }; private val air by lazy { Air(this) }
+    override fun onDataChanged(all: DataEventBuffer) {
+        for (e in all) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == Paths.ASKS) {
+            val text = String(e.dataItem.data ?: continue); val over = CountDownLatch(1)
+            // Waits until it is done and saved, because Android may close the app once this returns.
+            main.post { try { Phone.asked(this, text) } finally { over.countDown() } }; over.await(5, TimeUnit.SECONDS)
         }
-        if (vib.areAllPrimitivesSupported(*s.map { it.first }.distinct().toIntArray())) { val c = VibrationEffect.startComposition(); s.forEach { c.addPrimitive(it.first, it.second, it.third) }; vib.vibrate(c.compose()) }
-        else vib.vibrate(VibrationEffect.createPredefined(if (b == Buzz.THUD || b == Buzz.PARTY) VibrationEffect.EFFECT_HEAVY_CLICK else VibrationEffect.EFFECT_CLICK))
+    }
+    override fun onMessageReceived(e: MessageEvent) {
+        when (e.path) {
+            Paths.PING -> air.send(Paths.PONG, String(e.data), e.sourceNodeId)
+            Paths.SENSE -> { val s = Sense.read(String(e.data)) ?: return; val from = e.sourceNodeId; main.post { Phone.sense(this, s, from) } }
+        }
     }
 }
 
@@ -291,8 +339,8 @@ object Seasons {
 }
 
 object Alerts {
-    fun post(c: Context, id: Int, channel: String, title: String, text: String, open: Intent, forMs: Long = 0) {
-        val nm = c.getSystemService(NotificationManager::class.java); val name = channel.lowercase(); nm.createNotificationChannel(NotificationChannel(name, channel, NotificationManager.IMPORTANCE_DEFAULT))
+    fun post(c: Context, id: Int, channel: String, title: String, text: String, open: Intent, forMs: Long = 0, quiet: Boolean = false) {
+        val nm = c.getSystemService(NotificationManager::class.java); val name = channel.lowercase(); nm.createNotificationChannel(NotificationChannel(name, channel, if (quiet) NotificationManager.IMPORTANCE_LOW else NotificationManager.IMPORTANCE_DEFAULT))
         val tap = PendingIntent.getActivity(c, id, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
         nm.notify(id, Notification.Builder(c, name).setSmallIcon(R.drawable.ic_holler).setContentTitle(title).setContentText(text).setContentIntent(tap).setAutoCancel(true).apply { if (forMs > 0) setTimeoutAfter(forMs) }.build())
     }

@@ -1,0 +1,89 @@
+jaguar 120 62 60 61 idle=0,1 move=2,3,4,5,6,7 warn=8,9
+lowland-tapir 128 76 64 75 idle=0,1 move=2,3,4,5,6,7 warn=8,9
+giant-anteater 140 98 70 97 idle=0,1 move=2,3,4,5,6,7 warn=8,9
+white-lipped-peccary 72 48 36 47 idle=0,1 move=2,3,4,5 warn=6,7
+giant-otter 112 46 56 36 idle=0,1 move=2,3,4,5 warn=6,7
+black-caiman 190 44 95 32 idle=0,1 move=2,3,4,5 warn=6,7
+harpy-eagle 112 66 56 65 idle=0,1 move=2,3,4,5 warn=6,7
+northern-green-anaconda 170 36 85 35 idle=0,1 move=2,3,4,5 warn=6,7
+short-eared-dog 66 44 33 44 idle=0,1 move=2,3,4,5
+bush-dog 58 32 30 32 idle=0,1 move=2,3,4,5
+sloth-moth-algae 42 48 21 7 idle=0,1 move=2,3,4,5
+olinguito 56 40 28 39 idle=0,1 move=2,3,4,5
+agouti 40 28 22 28 idle=0,1 move=2,3,4,5 eat=6,7
+hoatzin 44 40 21 38 idle=0,1 move=2,3,4,5
+potoo-magic-eyes 30 60 15 59 idle=0,1 move=2,3,4,5
+voltas-electric-eel 124 20 62 19 idle=0,1 move=2,3,4,5 warn=6,7
+araguaian-river-dolphin 98 36 49 26 idle=0,1 move=2,3,4,5
+forest-elephant 190 150 118 149 idle=0,1 move=2,3,4,5,6,7 warn=8,9
+western-lowland-gorilla 100 118 56 117 idle=0,1 move=2,3,4,5 warn=6,7
+okapi 132 112 78 110 idle=0,1 move=2,3,4,5,6,7 warn=8,9
+pygmy-hippo 106 58 53 57 idle=0,1 move=2,3,4,5 warn=0,1
+mandrill-horde 68 58 40 57 idle=0,1 move=2,3,4,5 warn=6,7
+giant-pangolin 104 46 52 45 idle=0,1 move=2,3,4,5 warn=6,7
+lesula 44 44 22 43 idle=0,1 move=2,3,4,5
+congo-peacock 44 42 22 41 idle=0,1 move=2,3,4,5
+grey-parrot-helper 36 26 16 25 idle=0,1 move=2,3,4,5
+fossa 90 36 36 35 idle=0,1 move=2,3,4,5 warn=6,7
+aye-aye-pseudothumb 44 30 24 29 idle=0,1 move=2,3,4,5
+streaked-tenrec 34 24 17 23 idle=0,1 move=2,3,4,5
+goliath-frog 60 40 30 39 idle=0,1 move=2,3,4,5
+orange-cave-crocodile 98 26 49 26 idle=0,1 move=2,3,4,5 warn=6,7
+tapanuli-orangutan 92 98 46 96 idle=0,1 move=2,3,4,5 warn=6,7
+southern-cassowary 64 110 34 108 idle=0,1 move=2,3,4,5 warn=6,7
+sun-bear 88 100 44 99 idle=0,1 move=2,3,4,5 warn=6,7
+sunda-clouded-leopard 116 50 58 49 idle=0,1 move=2,3,4,5 warn=0,1
+king-cobra-four 124 64 62 63 idle=0,1 move=2,3,4,5 warn=6,7
+saola 104 72 62 71 idle=0,1 move=2,3,4,5 warn=6,7
+binturong 90 50 45 49 idle=0,1 move=2,3,4,5
+sunda-colugo 52 34 26 33 idle=0,1 move=2,3
+proboscis-monkey 48 60 27 58 idle=0,1 move=2,3,4,5
+rhinoceros-hornbill 64 44 30 41 idle=0,1 move=2,3,4,5
+attenboroughs-echidna 60 34 30 33 idle=0,1 move=2,3,4,5
+skywalker-gibbon 46 66 23 65 idle=0,1 move=2,3,4,5
+vogelkop-superb-bird-of-paradise 26 24 13 22 idle=0,1 show=2,3
+philippine-tarsier 28 36 14 35 idle=0,1 move=2,3,4,5
+laotian-rock-rat 44 24 22 23 idle=0,1 move=2,3,4,5
+durian-flying-fox 64 40 32 39 idle=0,1 move=2,3,4,5
+exploding-ant 12 8 6 7 idle=0,1
+dracula-ant-snap 12 8 6 7 idle=0,1
+leafcutter-fungus-farm 28 12 14 11 idle=0,1
+bullet-ant 14 9 7 8 idle=0,1
+weaver-ant-nest 24 18 12 17 idle=0,1
+glasswing-butterfly 16 14 8 13 idle=0,1 move=2,3
+tear-drinking-butterflies 16 14 8 13 idle=0,1 move=2,3
+hercules-beetle 22 14 11 13 idle=0,1
+orchid-bee-perfume 12 10 6 9 idle=0,1 move=2,3
+goliath-birdeater 24 16 12 15 idle=0,1
+giraffe-weevil 14 12 7 11 idle=0,1
+comet-moth 24 28 12 27 idle=0,1 move=2,3
+cryptic-leaf-insects 18 12 9 11 idle=0,1
+glowing-tree-frog 14 12 7 11 idle=0,1
+frog-eating-bat 24 16 12 15 idle=0,1 move=2,3
+honduran-white-bat 18 14 9 13 idle=0,1
+common-basilisk 32 16 16 15 idle=0,1 move=2,3
+velvet-worm-slime 20 8 10 7 idle=0,1
+cyclosa-decoy-spider 18 18 9 17 idle=0,1
+silkhenge 14 12 7 11 idle=0,1
+azteca-tree-repair 16 20 8 19 idle=0,1
+nano-chameleon 10 7 5 6 idle=0,1
+giant-leaf-tailed-gecko 26 12 13 11 idle=0,1
+wallaces-sphinx-moth 20 12 10 11 idle=0,1 move=2,3
+jonahs-mouse-lemur 18 16 9 15 idle=0,1
+barking-tree-hyrax 28 18 14 17 idle=0,1
+nimba-orange-bat 20 14 10 13 idle=0,1 move=2,0,3,0
+wallaces-giant-bee 14 11 7 10 idle=0,1 move=2,3
+bornean-rainbow-toad 18 14 9 13 idle=0,1
+wallaces-flying-frog 18 14 9 13 idle=0,1
+paradise-tree-snake 42 12 21 11 idle=0,1
+glassfrog-hidden-blood 14 11 7 10 idle=0,1
+deaf-pumpkin-toadlet 10 8 5 7 idle=0,1
+tarantula-humming-frog 22 14 11 13 idle=0,1
+alto-mayo-amphibious-mouse 18 11 9 10 idle=0,1 move=2,3
+alto-mayo-dwarf-squirrel 18 12 9 11 idle=0,1
+blob-headed-catfish 24 12 12 11 idle=0,1 move=2,3
+snail-eating-snakes 36 10 18 9 idle=0,1
+fox 82 55 41 54 idle=0,0,1,2 move=4,5,6,7
+deer 88 92 44 91 idle=0,0,1,2 move=4,5,6,7
+owl 58 52 29 51 idle=0,0,1,2 move=4,5,6,7
+rabbit 48 41 24 40 idle=0,0,1,2 move=4,5,6,7

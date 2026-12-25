@@ -22,6 +22,11 @@
             <intent-filter><action android:name="android.intent.action.BOOT_COMPLETED"/><action android:name="android.intent.action.MY_PACKAGE_REPLACED"/></intent-filter>
         </receiver>
         <service android:name=".SpotService" android:exported="true" android:permission="com.google.android.wearable.healthservices.permission.PASSIVE_DATA_BINDING"/>
+        <!-- Hears your own phone, through Android's watch link. Only Google Play services can deliver to it. -->
+        <service android:name=".PhoneService" android:exported="true">
+            <intent-filter><action android:name="com.google.android.gms.wearable.DATA_CHANGED"/><data android:scheme="wear" android:host="*" android:path="/pals/asks"/></intent-filter>
+            <intent-filter><action android:name="com.google.android.gms.wearable.MESSAGE_RECEIVED"/><data android:scheme="wear" android:host="*" android:pathPrefix="/pals"/></intent-filter>
+        </service>
         <!-- Android opens this from its permission screens to show what heart rate is used for. -->
         <activity android:name=".PrivacyActivity" android:exported="false"/>
         <activity-alias android:name=".ViewPermissionUsageActivity" android:targetActivity=".PrivacyActivity" android:exported="true" android:permission="android.permission.START_VIEW_PERMISSION_USAGE">
