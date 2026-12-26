@@ -4,7 +4,7 @@ A free pixel pet for Wear OS watches and Android phones. Twelve Texas animals li
 
 Then the jungle grew up through the city overnight. The trains still run, and there are 89 real rainforest animals to meet between the bus stops.
 
-![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
+![The twelve pals on the watch: a turtle in sunglasses, a neon bat, a rearing mustang, a leaping jackalope and more](docs/img/pals.png)
 
 - **Twelve pals**, each with its own voice, trick, favorite foods and talent. Swap between them any time; the ones you leave wait for you and never go hungry.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
@@ -34,7 +34,7 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 | Red fox | Digs up a buried snack when it gets hungry | Tap what peeks out, but not the skunk | dives nose first |
 | Jackalope | Trouble misses it: no mud, no train delays | Run and jump | makes one huge leap |
 
-![The ten mini-games on the watch](docs/img/games.png)
+![Each of the twelve pals playing its mini-game on the watch](docs/img/games.png)
 
 ## The phone app
 
