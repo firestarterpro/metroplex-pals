@@ -69,7 +69,11 @@ data class Scenery(val show: Show = Show.EVENINGS, val always: Season? = null) {
 
 /** An age and style to start with, or to dress up as. OWN means the real one, and an egg for a new pal. */
 enum class Look(val stage: Stage?, val path: Path = Path.NONE) {
-    OWN(null), BABY(Stage.BABY), KID(Stage.KID), TEEN(Stage.TEEN), COUNTRY(Stage.ADULT, Path.RANCH_HAND), CITY(Stage.ADULT, Path.STREETWISE), DUAL(Stage.ADULT, Path.HYBRID)
+    OWN(null), BABY(Stage.BABY), KID(Stage.KID), TEEN(Stage.TEEN), COUNTRY(Stage.ADULT, Path.RANCH_HAND), CITY(Stage.ADULT, Path.STREETWISE), DUAL(Stage.ADULT, Path.HYBRID);
+    companion object {
+        /** The start that comes closest to a pal as it is now. */
+        fun like(p: Pet) = entries.firstOrNull { it.stage == p.stage && it.path == p.path } ?: entries.firstOrNull { it.stage == p.stage } ?: OWN
+    }
 }
 
 /** The light in both homes. Only how it looks: pals still sleep by the real clock. */

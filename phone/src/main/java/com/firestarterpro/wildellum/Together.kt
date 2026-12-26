@@ -16,7 +16,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
 import kotlin.random.asKotlinRandom
 
-/** Keeps one animal on the watch, this phone and the website, once the player has said yes to it. All of it runs on the main thread except the wait for the website. The rules are in the core's Together.kt. */
+/** Keeps one animal on the watch, this phone and the website, from the start and until the player stops it. All of it runs on the main thread except the wait for the website. The rules are in the core's Together.kt. */
 class Together private constructor(c: Context, val store: PhoneStore) {
     companion object {
         private var one: Together? = null
@@ -33,14 +33,15 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     /** True when the watch has a newer app, whose words this one cannot read. */
     var behind = false; private set
     /** True while the watch's pal is the one everybody shares. This phone's own pals rest then, and nothing happens to them. */
-    val linked get() = store.synced && report?.knows == true
+    val linked get() = store.synced && report?.let { it.knows && !it.fresh } == true
     /** When the website last answered, by the clock since the phone started. */
     private var webAt = 0L
     /** True once a browser has joined in, as far as this phone can tell: it was opened from here, it sent the code, or a pal was picked there. */
     val web get() = store.webbed
     private val now get() = System.currentTimeMillis() / 60_000
 
-    init { settle() }
+    init { if (store.synced && !store.frozen && learn(report)) store.choice = herd.choice; settle() }
+    private fun learn(r: Report?) = herd.hear(r?.choice) || herd.lend(r, store.barn.pet, store.barn.pickAt)
 
     // ---- the watch ----
     /** Leaves every unanswered request, and who lives on the ranch, for the watch. Safe to do as often as you like. */
@@ -52,21 +53,22 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     fun hear(text: String) {
         val r = Report.read(text) ?: run { if (Wire.newer(text)) { behind = true; screen?.changed() }; return }
         behind = false; val got = store.outbox.hear(r) ?: return
-        report = r; store.report = text; settle(); if (store.synced && herd.hear(r.choice)) { store.choice = herd.choice; tell() }
+        report = r; store.report = text; val new = store.synced && learn(r); settle(); if (new) { store.choice = herd.choice; tell() }
         screen?.heard(r, got); if (!owe() && got.isNotEmpty()) publish()
     }
 
     // ---- choosing ----
     /** The player picked a pal on this phone, for everyone. */
-    fun choose(k: Species, look: Look) { val c = herd.choose(k, System.currentTimeMillis()); store.choice = c; if (linked) ask(Do.SWAP, c.ask(look)) else mine(c, look); tell() }
+    fun choose(k: Species, look: Look) { val c = herd.choose(k, System.currentTimeMillis()); store.choice = c; if (linked) ask(Do.SWAP, c.ask(look)) else { mine(c, look); owe() }; tell() }
     private fun mine(c: Choice, look: Look) { care.apply(store.barn, Ask("me", Do.SWAP, c.ask(look), now), now); store.save(); screen?.changed() }
     /** Brings out the pal that was chosen last, wherever that was. True when the watch was asked. */
     private fun owe(): Boolean {
-        if (!store.synced || store.frozen) return false; val r = report
-        if (r == null || !r.knows) { herd.owed(store.barn.pet?.species, store.barn.pickAt)?.let { mine(it, Choice.ELSEWHERE) }; return false }
+        if (!store.synced || store.frozen) return false
+        if (!linked) herd.owed(store.barn.pet?.species, store.barn.pickAt)?.let { mine(it, Choice.ELSEWHERE) }
+        val r = report?.takeIf { it.knows } ?: return false
         val c = herd.owed(r.pet?.species, r.pickAt) ?: return false
         if (store.outbox.waiting.any { it.act == Do.SWAP && it.arg.endsWith(":${c.at}") }) return false
-        ask(Do.SWAP, c.ask()); return true
+        ask(Do.SWAP, c.ask(c.species?.let { store.barn.find(it) })); return true
     }
     /** Lets this phone's own pal rest while the watch's is shared, and brings it back afterwards. Time stands still for it meanwhile. */
     private fun settle() {
@@ -77,9 +79,11 @@ class Together private constructor(c: Context, val store: PhoneStore) {
 
     /** The player said yes. `k` is the pal that comes along, or null when there is none yet. `code` came from the website. */
     fun join(k: Species?, code: String? = null) {
-        if (code != null) { if (code != store.code) webAt = 0; store.webbed = true; store.code = code } else if (store.code == null && site) store.code = Code.make(SecureRandom().asKotlinRandom())
+        if (code != null) { if (code != store.code) webAt = 0; store.webbed = true; store.code = code }
         store.synced = true; if (k != null) { store.choice = herd.choose(k, System.currentTimeMillis()) }; settle(); if (!owe()) publish(); tell(); screen?.changed()
     }
+    /** Makes the code that lets the website join. Nothing goes over the internet before this. */
+    fun open() { if (!store.synced || store.code != null || !site || store.frozen) return; store.code = Code.make(SecureRandom().asKotlinRandom()); if (herd.choice == null) store.barn.pet?.let { store.choice = herd.choose(it.species, System.currentTimeMillis()) }; tell(); screen?.changed() }
     /** Back to a pal on each device. The website forgets the code when nobody has used it for a while. */
     fun part() { store.synced = false; store.code = null; store.choice = null; herd.choice = null; store.webbed = false; webAt = 0; settle(); publish(); screen?.changed() }
 
@@ -97,7 +101,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     fun shown() { store.webbed = true }
 }
 
-/** Android starts this when the watch has news of its pal, even while the app is closed, so a choice made on the wrist reaches the website and the other way round. It does nothing unless the player has turned syncing on. */
+/** Android starts this when the watch has news of its pal, even while the app is closed, so a choice made on the wrist reaches the website and the other way round. It does nothing once the player has stopped syncing. */
 class WatchService : WearableListenerService() {
     override fun onDataChanged(all: DataEventBuffer) {
         for (e in all) if (e.type == DataEvent.TYPE_CHANGED && e.dataItem.uri.path == Paths.REPORT) {

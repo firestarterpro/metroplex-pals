@@ -90,7 +90,14 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **The phone stands in the middle.** It talks to the watch over Android's link and to the website over the internet. The watch keeps working alone and never uses the internet.
 - **With a watch, the watch's pal is the shared one,** with one hunger and one mood. The phone's own pals rest meanwhile: time stands still for them, and they come back when syncing stops. Games on the phone cheer up the watch's pal.
 - **The website remembers three things** under a random code of twelve letters and digits: which pal, when, and nothing else. Whoever has the code can change the pal and do no other harm. A code nobody uses is forgotten after 180 days.
-- **A code that arrives in a link always asks first,** in the app and on the website.
+- **A code that arrives in a link joins by itself,** unless that device already uses another code or the player had stopped syncing. See 0.8.1.
 - **A pal picked on the website is grown up,** because that is how the website draws it. One that is already waiting on the watch comes back as it was.
 - **How quick it is:** the website and the open phone app ask every 10 to 20 seconds. With the phone app closed, a pick on the watch still reaches the website. A pick on the website reaches the watch when the phone app is opened or the watch next reports, because there are no push messages.
 - **A phone whose clock is set ahead by hand** wins until the real time catches up. Phones set their own clocks, so this is left alone.
+
+## Version 0.8.1: syncing by itself
+**Why:** the owner asked "can we just make them autosync?" on 2026-12-26, which replaces the opt-in of 0.8.0 for watch and phone.
+
+- **Watch and phone share the watch's pal from the first time they meet.** Nobody is asked anything. A watch without a pal gets the phone's, at the same age. The pop-up at the first start only tells the player, and offers the website.
+- **The website joins with one tap,** because a browser cannot know whose phone it belongs to. The code is made at that tap, and nothing goes over the internet before it.
+- **"Stop syncing" is remembered,** and brings the phone's own pal back.

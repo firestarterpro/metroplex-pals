@@ -169,7 +169,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     private val navY get() = low - 40
 
     private fun page(dt: Float) {
-        if (!store.askedSync && !store.frozen && sheet == Sheet.NONE) { store.askedSync = true; openSync() }
+        if (!store.askedSync && !store.frozen && sheet == Sheet.NONE) { store.askedSync = true; openSync(); if (store.synced) step = 3 }
         if (abs(fling) > 1f) { move(fling * dt); fling *= Math.pow(.04, dt.toDouble()).toFloat() } else fling = 0f
         when (tab) { Tab.RANCH -> ranch(dt); Tab.GO -> paged("GO", pocket.go) { go(it) }; Tab.BOOK -> paged("BOOK", pocket.book) { book(it) }; Tab.PALS -> paged("PALS", if (home == null) words.pickEgg() else pocket.pickFor) { pals(it) }; Tab.MORE -> paged("MORE", pocket.more) { more(it) } }
         nav(); if (sheet != Sheet.NONE) sheet(dt); if (ms < saidUntil && said.isNotEmpty()) { val w = minOf(kit.width(said, 8.6f, false) + 24, uw - 16); val y = if (tab == Tab.RANCH && sheet == Sheet.NONE) top + 34 else top + 4; kit.frame("ui-slip", (uw - w) / 2, y, w, 25f); kit.text(said, uw / 2, y + 15f, DARK, 8.6f, 0, w - 14, false) }
@@ -303,10 +303,11 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     // ---- one pal everywhere ----
     /** Where the pop-up is: 0 asks, 1 asks who comes along when the watch and phone have different pals, 2 shows what is in step. */
     private var step = 0
-    /** A code the website sent, until the player says yes to it. A link comes from outside, so it never does anything by itself. */
+    /** A code the website sent, until the player says yes to it. It only has to ask when the player had stopped syncing. */
     private var offered: String? = null
+    private fun addSite() { host.all.open(); step = 2; host.hands.buzz(Buzz.HEART); invalidate() }
     private fun openSync() { step = if (store.synced) 2 else 0; sheet = Sheet.SYNC; invalidate() }
-    fun invited(link: String) { val c = Code.read(link) ?: run { say(pocket.bad); return }; if (playing) finish(false); store.askedSync = true; if (store.synced && (store.code == c || host.all.web)) { openSync(); return }; offered = c; step = 0; sheet = Sheet.SYNC; invalidate() }
+    fun invited(link: String) { val c = Code.read(link) ?: run { say(pocket.bad); return }; if (playing) finish(false); store.askedSync = true; if (store.synced && (store.code == c || host.all.web)) { openSync(); return }; offered = c; sheet = Sheet.SYNC; if (store.synced) agree(home?.species) else step = 0; invalidate() }
     private fun agree(k: Species?) { host.all.join(k, offered); offered = null; step = 2; if (home != null) tab = Tab.RANCH; host.hands.buzz(Buzz.HEART); host.reach() }
     private fun face(k: Species, p: Pet?, x: Float, y: Float, w: Float, h: Float) { val s = p?.seenStage ?: Stage.KID; val q = p?.seenPath ?: Path.NONE; kit.fit(kit.made("pal:$k:$s:$q") { cutPal(critters.draw(k, Pose(1f, stage = s, path = q))) }, x, y, w, h) }
     private fun syncSheet(x: Float, w: Float) {
@@ -319,9 +320,13 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
                 kit.button(x, y, w / 2 - 2, 32f, pocket.syncNo, "close") { offered = null; sheet = Sheet.NONE; host.hands.buzz(Buzz.TICK) }
                 kit.button(x + w / 2, y, w / 2, 32f, pocket.syncYes, "check", on = true) { if (watch != null && own != null && watch.species != own.species) { step = 1; host.hands.buzz(Buzz.TICK) } else agree(watch?.species ?: own?.species) } }
             1 -> { val y = board(150f, pocket.syncWho); if (watch == null || own == null) { step = 0; return }; for ((i, q) in listOf(watch to pocket.watch, own to pocket.mine).withIndex()) { val (p, where) = q; val bx = x + i * w / 2; kit.frame("ui-page", bx, y + 2, w / 2 - 2, 92f); face(p.species, p, bx + 4, y + 8, w / 2 - 10, 48f); kit.text(words.species(p.species), bx + w / 4 - 1, y + 70, DARK, 10f, 0, w / 2 - 12); kit.text(where, bx + w / 4 - 1, y + 83, DIM, 7.4f, 0, w / 2 - 12, false); kit.hit(bx, y + 2, w / 2 - 2, 92f) { agree(p.species) } } }
-            else -> { val web = Together.site; val code = store.code?.takeIf { web }; val far = if (code == null) "" else pocket.syncCode(android.net.Uri.parse(BuildConfig.SITE).host ?: ""); val h = 126f + (if (code != null) 78 + kit.tall(far, w - 4, 7.8f) else 0f); var y = board(h, pocket.syncT)
+            3 -> { val h = 156f + kit.tall(pocket.syncAuto, w - 4, 9f) + kit.tall(pocket.syncRest, w - 4, 7.8f); var y = board(h, pocket.syncT); y += kit.para(pocket.syncAuto, x + 2, y, w - 4, DARK, 9f) + 8
+                val p = home; face(p?.species ?: Species.ARMADILLO, p, x, y, w, 44f); y += 50; y += kit.para(pocket.syncRest, x + 2, y, w - 4, DIM, 7.8f) + 8
+                val two = Together.site && store.code == null; kit.button(x, y, if (two) w / 2 - 2 else w, 32f, pocket.done, "check", on = !two) { sheet = Sheet.NONE; host.hands.buzz(Buzz.TICK) }; if (two) kit.button(x + w / 2, y, w / 2, 32f, pocket.syncAdd, "map", on = true) { addSite() } }
+            else -> { val web = Together.site; val code = store.code?.takeIf { web }; val far = if (code == null) "" else pocket.syncCode(android.net.Uri.parse(BuildConfig.SITE).host ?: ""); val h = 126f + (if (code != null) 78 + kit.tall(far, w - 4, 7.8f) else if (web) 69f else 0f); var y = board(h, pocket.syncT)
                 y = row(y, "clock".takeIf { it in art.icons } ?: "bond", pocket.watch, if (host.report?.knows == false) pocket.syncOld else host.report?.let { r -> r.pet?.let { words.species(it.species) + " · " }.orEmpty() + pocket.seen(host.since(r.at, now)) } ?: pocket.syncOpen, host.report?.knows == true)
                 if (code != null) { y = row(y, "map", pocket.website, if (all.web) pocket.syncOk else pocket.syncYet, all.web); kit.button(x, y, w, 28f, pocket.syncGo, "walk") { all.shown(); host.openSite("sync=$code") }; y += 34; y += kit.para(far, x + 2, y, w - 4, DIM, 7.8f) + 13; kit.text(Code.show(code), uw / 2, y, DARK, 12f, 0, w - 4); y += 8 }
+                else if (web) { y = row(y, "map", pocket.website, pocket.syncNot, false); kit.button(x, y, w, 28f, pocket.syncAdd, "walk") { addSite() }; y += 34 }
                 kit.button(x, y, w / 2 - 2, 28f, pocket.syncOff, "close") { all.part(); sheet = Sheet.NONE; if (home == null) tab = Tab.PALS }; kit.button(x + w / 2, y, w / 2, 28f, pocket.done, "check", on = true) { sheet = Sheet.NONE; host.hands.buzz(Buzz.TICK) } }
         }
     }

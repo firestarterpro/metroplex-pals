@@ -18,6 +18,8 @@ data class Choice(val who: String, val at: Long) {
     fun beats(o: Choice?) = o == null || at > o.at || at == o.at && who > o.who
     val species get() = Species.entries.find { it.name.lowercase() == who }
     /** What to ask of whoever holds the pal. A new pal starts as `look`, and one that is waiting comes back as it was. */
+    /** `like` is this device's own one of that kind, so a pal that is new to the other device starts there at the same age. */
+    fun ask(like: Pet?) = ask(if (like?.species == species && like != null) Look.like(like) else ELSEWHERE)
     fun ask(look: Look = ELSEWHERE) = "${who.uppercase()}:$look:$at"
     companion object {
         /** The website draws every pal grown up and at home in both places. A new one that was chosen there starts like that, so it is the same animal and not an egg. */
@@ -42,6 +44,8 @@ class Herd(var choice: Choice? = null) {
     fun choose(k: Species, now: Long): Choice = Choice.of(k, maxOf(now, (choice?.at ?: 0) + 1)).also { choice = it }
     /** Takes in what someone else chose. True when it was newer. */
     fun hear(c: Choice?): Boolean { if (c == null || c.species == null || c == choice || !c.beats(choice)) return false; choice = c; return true }
+    /** A watch that never had a pal gets the one from this phone. True when that settled it. Otherwise the watch's pal is the one to share. */
+    fun lend(r: Report?, own: Pet?, at: Long): Boolean { if (choice != null || own == null || r == null || !r.fresh) return false; choice = Choice.of(own.species, maxOf(at, 1)); return true }
     /** What the holder of the pal still has to be asked, or null when it is in step. `out` is who is out there, chosen at `at`. A player who has just put a pal away for good is choosing a new one, so nothing is brought back. */
     fun owed(out: Species?, at: Long): Choice? = choice?.takeIf { it.species != null && it.species != out && it.at > at }
 }
