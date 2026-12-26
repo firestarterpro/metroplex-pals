@@ -1,18 +1,26 @@
 package com.firestarterpro.wildellum
 
 /** Everything one device can ask another to do for a pal. Messages and saves use these names, so rename nothing. */
-enum class Do { FEED, CLEAN, SLEEP, WAKE, FOCUS, MANNERS, CURE, PET, WARM, SWAP, HAT, LOOK, RIDE, PLAY }
+enum class Do { FEED, CLEAN, SLEEP, WAKE, FOCUS, MANNERS, CURE, PET, WARM, SWAP, HAT, LOOK, RIDE, PLAY, FRESH, BACK }
 
-/** One request. FOCUS (ON, OFF) and RIDE (the zone's name) say what is wanted, so one that arrives late never does the opposite. HAT, LOOK, FOCUS and RIDE also name the pal they are for (`METRO:BOBCAT`), because another one may be out by then: clothes reach a pal that waits, and the other two are turned down. SWAP says when it was chosen, because the newest choice wins (see [Choice]). PLAY is the score of a game the pal played on the phone. The rest are for whoever is out. The `id` is made once, so hearing the same request twice still counts once. `at` is epoch minutes. */
+/** One request. FOCUS (ON, OFF) and RIDE (the zone's name) say what is wanted, so one that arrives late never does the opposite. HAT, LOOK, FOCUS and RIDE also name the pal they are for (`METRO:BOBCAT`), because another one may be out by then: clothes reach a pal that waits, and the other two are turned down. SWAP says when it was chosen, because the newest choice wins (see [Choice]). PLAY is the score of a game the pal played on the phone. FRESH (`KID:LACY`) starts that pal over and BACK (`:LACY`) brings out the life it had before. The rest are for whoever is out. The `id` is made once, so hearing the same request twice still counts once. `at` is epoch minutes. */
 data class Ask(val id: String, val act: Do, val arg: String = "", val at: Long)
 
 /** What came of it. Anything but DONE changed nothing. */
 enum class Answer { DONE, FULL, WONT, TIDY, GOOD, WELL, EGG, NOBODY, STALE, UNKNOWN, OLDER }
 
+/** One save slot, as another device may show it: how its pal looks, and how many earlier lives it keeps. */
+data class Slot(val kind: Species, val stage: Stage, val path: Path, val past: Int)
+
 /** Every pal on one device: the one that is out and the ones waiting. Kept and saved as a whole, together with the requests already dealt with. */
 class Barn(var pet: Pet? = null, val parked: MutableMap<Species, Pet> = LinkedHashMap(), var legacy: String = "", val done: MutableMap<String, Pair<Long, Answer>> = LinkedHashMap()) {
     /** When the pal that is out was chosen, in milliseconds. Zero for one from before this was kept. */
     var pickAt = 0L
+    /** Every pal is a save slot. These are the lives its slot had before it was started over, the newest last. Nothing ever removes one except bringing it back out. */
+    val past = HashMap<Species, MutableList<Pet>>()
+    fun lives(k: Species) = past[k]?.size ?: 0
+    /** What each slot in use holds, in the order of the animals. */
+    fun slots() = Species.entries.mapNotNull { k -> find(k)?.let { Slot(k, it.seenStage, it.seenPath, lives(k)) } }
     fun find(k: Species) = if (pet?.species == k) pet else parked[k]
     /** What happened to the pal that is out while a request was being dealt with, such as growing up. It is saved with the pal until a screen has shown it, because it only happens once. */
     val news = ArrayList<News>()
@@ -41,6 +49,7 @@ class Care(private val eng: Engine) {
 
     fun apply(b: Barn, a: Ask, now: Long): Answer {
         if (a.act == Do.SWAP) return swap(b, a, now)
+        if (a.act == Do.FRESH || a.act == Do.BACK) return relive(b, a, now)
         if (a.act == Do.HAT || a.act == Do.LOOK) return dress(b, a, now)
         val p = b.pet ?: return Answer.NOBODY; val what = a.arg.substringBefore(':')
         if ((a.act == Do.FOCUS || a.act == Do.RIDE) && a.arg.substringAfter(':', p.species.name) != p.species.name) return Answer.NOBODY
@@ -67,6 +76,16 @@ class Care(private val eng: Engine) {
         val p = (if (':' in a.arg) Species.entries.find { it.name == a.arg.substringAfter(':') }?.let { b.find(it) } else b.pet) ?: return Answer.NOBODY; val name = a.arg.substringBefore(':')
         if (p === b.pet) b.tell(eng.tick(p, now))
         if (a.act == Do.HAT) p.hat = Hat.entries.find { it.name == name } ?: return Answer.UNKNOWN else p.look = Look.entries.find { it.name == name } ?: return Answer.UNKNOWN
+        return Answer.DONE
+    }
+
+    /** Starts a pal over, or brings back the life before, whether it is out or waiting. The life that ends here stays in the slot. Bringing back goes round: the newest first, and the one that leaves joins the far end, so every life can be reached. An egg nobody has hatched has no life to keep. */
+    private fun relive(b: Barn, a: Ask, now: Long): Answer {
+        val k = Species.entries.find { it.name == a.arg.substringAfter(':') } ?: return Answer.UNKNOWN; val was = b.find(k) ?: return Answer.NOBODY; val out = was === b.pet; val lives = b.past[k] ?: ArrayList()
+        val next = if (a.act == Do.FRESH) eng.ready(k, Look.entries.find { it.name == a.arg.substringBefore(':') } ?: return Answer.UNKNOWN, now, b.legacy) else eng.fetch(lives.removeLastOrNull() ?: return Answer.DONE, now, b.legacy)
+        if (out) { eng.tick(was, now); b.news.clear() }
+        if (was.stage != Stage.EGG) { if (a.act == Do.FRESH) lives.add(was) else lives.add(0, was) }
+        b.past[k] = lives; if (out) b.pet = next else b.parked[k] = next
         return Answer.DONE
     }
 

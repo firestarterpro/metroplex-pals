@@ -30,7 +30,12 @@ class Words(val lang: Lang, val phone: Boolean = false) {
     fun stepsBonus(on: Boolean) = s("Trail Miles", "Step bonus", "Pasos") + if (on) " ✓" else " –"
     fun buzz(on: Boolean) = s("Buzz", "Vibration", "Vibración") + if (on) " ✓" else " –"
     fun sound(on: Boolean) = s("Racket", "Sound", "Sonido") + if (on) " ✓" else " –"
-    fun swap() = s("Swap Pals", "Swap Pals", "Cambiar")
+    fun swap() = s("Save Slots", "Save Slots", "Partidas")
+    fun slot(k: Species) = s("Slot", "Slot", "Partida") + " ${k.ordinal + 1}/${Species.entries.size}"
+    fun slotNew() = s("Brand new", "New", "Nueva")
+    fun bringBack() = s("Bring back the old one", "Bring back the old one", "Traer la anterior"); fun kept(n: Int) = s("$n kept safe", "$n kept safe", "$n a salvo")
+    fun started() = s("Old one's kept safe", "The old one is kept", "La anterior está a salvo"); fun broughtBack() = s("Welcome back!", "Welcome back!", "¡Volviste!"); fun holdBack() = s("Hold for the old one", "Hold for the old one", "Mantén: la anterior")
+    fun tour() = s("Show me around", "Walkthrough", "Recorrido")
     fun pickPal() = s("Who's up?", "Pick a pal", "¿Quién sigue?")
     fun wont() = s("That's kinfolk!", "Not eating that!", "¡Es mi primo!")
     fun loved() = s("Now that's good eatin'", "My favorite!", "¡Mi favorito!")

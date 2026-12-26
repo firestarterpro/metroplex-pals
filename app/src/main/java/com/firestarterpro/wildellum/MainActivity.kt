@@ -64,12 +64,14 @@ class Store(ctx: Context) {
     fun parked(k: Species): Pet? = if (frozen) null else Save.read(sp.getString("park_$k", null))
     fun unpark(k: Species) { if (!frozen) sp.edit().remove("park_$k").apply() }
     /** Every pal here, with the requests already dealt with. A screen passes the pal it holds, which can be ahead of the saved one. */
-    fun barn(out: Pet? = load()) = Barn(out, Species.entries.mapNotNull { k -> parked(k)?.let { k to it } }.toMap(LinkedHashMap()), legacy).also { it.readDone(sp.getString("done", null)); it.tell(news()); it.pickAt = pickAt }
+    fun barn(out: Pet? = load()) = Barn(out, Species.entries.mapNotNull { k -> parked(k)?.let { k to it } }.toMap(LinkedHashMap()), legacy).also { it.readDone(sp.getString("done", null)); it.tell(news()); it.pickAt = pickAt; for (k in Species.entries) lives(k).let { l -> if (l.isNotEmpty()) it.past[k] = l } }
+    /** The lives a slot had before its pal was started over. */
+    fun lives(k: Species): MutableList<Pet> = if (frozen) ArrayList() else Save.readAll(sp.getString("past_$k", null))
     /** When the pal that is out was chosen, in milliseconds. The newest choice on any device wins, so a clock that was put back must not make a new one look old. */
     val pickAt: Long get() = sp.getLong("pickAt", 0)
     fun picked() { if (!frozen) sp.edit().putLong("pickAt", maxOf(System.currentTimeMillis(), pickAt + 1)).apply() }
-    /** True once the pop-up about sharing one pal has been seen, or the phone has turned it on. */
-    var askedSync: Boolean get() = sp.getBoolean("askedSync", false); set(v) { if (!frozen) sp.edit().putBoolean("askedSync", v).apply() }
+    /** True once the walkthrough has been seen or skipped. */
+    var toured: Boolean get() = sp.getBoolean("toured", false); set(v) { if (!frozen) sp.edit().putBoolean("toured", v).apply() }
     var synced: Boolean get() = sp.getBoolean("synced", false); set(v) { if (!frozen) sp.edit().putBoolean("synced", v).apply() }
     private fun news() = sp.getString("news", "").orEmpty().split(",").mapNotNull { n -> News.entries.find { it.name == n } }
     /** What happened to the pal while no screen was open. It is told once. */
@@ -79,6 +81,7 @@ class Store(ctx: Context) {
     fun save(b: Barn) {
         if (frozen) return
         val e = sp.edit(); b.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) b.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k")
+        for ((k, l) in b.past) if (l.isEmpty()) e.remove("past_$k") else e.putString("past_$k", Save.writeAll(l))
         e.putString("legacy", b.legacy).putLong("pickAt", b.pickAt).putString("done", b.doneText()).putString("news", b.news.joinToString(",")).commit()
     }
     /** When the phone brings out another pal, the one that leaves gets its workout minutes first if the workout cannot go on: an egg cannot run, and one left open for three hours is long over. */
@@ -258,7 +261,7 @@ object Phone {
     fun catchUp(c: Context) { val a = c.applicationContext; air(a).read(Paths.ASKS) { asked(a, it) } }
     fun asked(c: Context, text: String) {
         val v = screen; val s = v?.store ?: Store(c); if (Wire.newer(text) && v?.running == true) v.say(Pocket(s.lang).update); if (s.frozen || Wire.read(text) == null) return
-        val asks = Outbox.read(text); val first = !s.paired; if (first) s.paired = true; Outbox.sync(text).let { if (it != s.synced) { s.synced = it; if (it) { s.askedSync = true; v?.joined() } } }; Outbox.friends(text).let { if (it != s.friends) s.friends = it }
+        val asks = Outbox.read(text); val first = !s.paired; if (first) s.paired = true; Outbox.sync(text).let { if (it != s.synced) { s.synced = it; if (it) v?.joined() } }; Outbox.friends(text).let { if (it != s.friends) s.friends = it }
         if (asks.isNotEmpty()) {
             if (v != null) v.asked(asks) else { val b = s.barn(); val was = b.pet; if (Care(s.engine).work(b, asks, System.currentTimeMillis() / 60_000)) { s.cool(was, b); s.save(b) } }
             // The same as when the app is opened and left: the old alert is out of date, and the next one is worked out again.

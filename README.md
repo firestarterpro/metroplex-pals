@@ -6,7 +6,7 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 
 ![The twelve pals on the watch: a turtle in sunglasses, a neon bat, a rearing mustang, a leaping jackalope and more](docs/img/pals.png)
 
-- **Twelve pals**, each with its own voice, trick, favorite foods and talent. Swap between them any time; the ones you leave wait for you and never go hungry.
+- **Twelve pals**, each with its own voice, trick, favorite foods and talent. Each one is its own save slot: swap between them any time, and the ones you leave wait for you and never go hungry. Starting one over keeps its old life in the slot, so you can bring it back.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
 - **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
@@ -59,7 +59,7 @@ Everything is open from the start for now, and every game can be played sitting 
 
 | Where | What you can choose |
 | --- | --- |
-| Swap Pals | Which pal is out. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
+| Save Slots | Which pal is out, one slot for each of the twelve. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
 | Play | Any of the seven games. The pal's own game comes first |
 | Style | Age and look, hats, scenery (watch only), time of day, weather. Dressing up never changes a pal's real age or how it grows |
 | Work out | A workout together. Your pulse and your steps set the speed, and steps fill the boost bar. Taps and the crown fill it too, so it works at a desk. Swipe right to finish. It keeps counting while the screen is off |

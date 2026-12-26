@@ -43,7 +43,8 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - Seven more animals, and better art and movement for the first three.
 - A talent, voice, favorite food, idle habit and grown-up names for every animal.
 - Seven mini-games instead of one.
-- Swap Pals: one of each animal can be kept, and time stops for the ones that are waiting.
+- Save Slots: every animal is one slot, so there are twelve, all open from the start. Time stops for the ones that are waiting. Starting a pal over (`Do.FRESH`) puts its old life in the same slot (`Barn.past`), and `Do.BACK` brings it out again, the newest first and then round. Nothing removes a life. An egg nobody hatched is not kept.
+- The walkthrough (`Tour.kt`) shows at the first start and after starting over, can be skipped, and is replayed from the watch's Settings or the phone's More page.
 - Sound, which follows the watch's silent mode and has its own switch.
 
 ## Version 0.4.0: your choice, and workouts
