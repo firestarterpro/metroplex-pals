@@ -65,7 +65,7 @@ class TogetherTest {
     }
     @Test fun `apps from before syncing are understood, and sync is off until someone turns it on`() {
         assertFalse(Outbox.sync(Outbox("p").write())); assertTrue(Outbox.sync(Outbox("p").write(sync = true))); assertFalse(Outbox.sync("pals 1\nnext\t1\nasks\t"))
-        val old = Watch(Species.BAT).report(0).lines().filterNot { it.startsWith("pick") }.joinToString("\n"); assertEquals(Choice.of(Species.BAT, 0), Report.read(old)!!.choice)
+        val old = Watch(Species.BAT).report(0).lines().filterNot { it.startsWith("pick") }.joinToString("\n"); val r = Report.read(old)!!; assertFalse(r.knows); assertNull(r.choice); assertEquals(Species.BAT, r.pet!!.species); assertEquals(Choice.of(Species.BAT, 0), Report.read(Watch(Species.BAT).report(0))!!.choice)
     }
     @Test fun `a code can be typed any way, and nothing else passes for one`() {
         val c = Code.make(Random(3)); assertEquals(12, c.length); for (s in listOf(c, Code.show(c), Code.show(c).lowercase(), " ${c.chunked(4).joinToString(" ")} ", "wildellum://sync/$c", "https://x.test/#sync=$c")) assertEquals(s, c, Code.read(s))

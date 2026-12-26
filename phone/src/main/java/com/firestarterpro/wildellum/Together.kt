@@ -33,7 +33,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     /** True when the watch has a newer app, whose words this one cannot read. */
     var behind = false; private set
     /** True while the watch's pal is the one everybody shares. This phone's own pals rest then, and nothing happens to them. */
-    val linked get() = store.synced && report != null
+    val linked get() = store.synced && report?.knows == true
     /** When the website last answered, by the clock since the phone started. */
     private var webAt = 0L
     /** True once a browser has joined in, as far as this phone can tell: it was opened from here, it sent the code, or a pal was picked there. */
@@ -63,7 +63,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     /** Brings out the pal that was chosen last, wherever that was. True when the watch was asked. */
     private fun owe(): Boolean {
         if (!store.synced || store.frozen) return false; val r = report
-        if (r == null) { herd.owed(store.barn.pet?.species, store.barn.pickAt)?.let { mine(it, Choice.ELSEWHERE) }; return false }
+        if (r == null || !r.knows) { herd.owed(store.barn.pet?.species, store.barn.pickAt)?.let { mine(it, Choice.ELSEWHERE) }; return false }
         val c = herd.owed(r.pet?.species, r.pickAt) ?: return false
         if (store.outbox.waiting.any { it.act == Do.SWAP && it.arg.endsWith(":${c.at}") }) return false
         ask(Do.SWAP, c.ask()); return true
