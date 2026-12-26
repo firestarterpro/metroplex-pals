@@ -15,8 +15,8 @@ android {
         applicationId = "com.firestarterpro.wildellum"
         minSdk = 30
         targetSdk = 36
-        versionCode = 11
-        versionName = "0.8.1"
+        versionCode = 12
+        versionName = "0.9.0"
         buildConfigField("String", "SITE", "\"${local.getProperty("pals.site", "")}\"")
     }
     if (signing.isNotEmpty()) signingConfigs { create("share") { storeFile = file(signing.getProperty("storeFile")); storePassword = signing.getProperty("password"); keyAlias = "pals"; keyPassword = signing.getProperty("password") } }

@@ -28,7 +28,7 @@ class PreviewTest {
             }
             save(o, File(root, "preview/pets-${part + 1}.rgba"), 2)
         }
-        val naps = Px(5 * n, 2 * n); val games = Px(5 * (n + pad), 2 * (n + pad))
+        val rows = (Species.entries.size + 4) / 5; val naps = Px(5 * n, rows * n); val games = Px(5 * (n + pad), rows * (n + pad))
         for ((i, k) in Species.entries.withIndex()) {
             val z = if (i % 2 == 0) Zone.RANCH else Zone.METRO; val h = if (Animals.of(k).game == Games.ECHO) 20f else 11f
             val o = Px(n, n); if (z == Zone.RANCH) Scenes.ranch(o, 1f, 23f, Weather.CLEAR) else Scenes.metro(o, 1f, 23f, Weather.CLEAR)

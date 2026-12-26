@@ -103,3 +103,10 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **Watch and phone share the watch's pal from the first time they meet.** Nobody is asked anything. A watch without a pal gets the phone's, at the same age. The pop-up at the first start only tells the player, and offers the website.
 - **The website joins with one tap,** because a browser cannot know whose phone it belongs to. The code is made at that tap, and nothing goes over the internet before it.
 - **"Stop syncing" is remembered,** and brings the phone's own pal back.
+
+## Version 0.9.0: the fox
+**Why:** the owner wanted the website's fox on the watch and phone too, and made its pictures with Meta AI (version 2).
+
+- **Talent:** it buries snacks. Once it is hungry it digs one up every hour, which slows its hunger but never fills it.
+- **On the website** it keeps the look it has there. Only the choice is shared, as with every pal.
+- **Order matters:** the website's service must know the fox before an app offers it, and an app from before 0.9.0 ignores a fox and keeps its own pal.

@@ -1,20 +1,19 @@
 # Wild Ellum
 
-A free pixel pet for Wear OS watches and Android phones. Ten Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
+A free pixel pet for Wear OS watches and Android phones. Eleven Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
 
 Then the jungle grew up through the city overnight. The trains still run, and there are 89 real rainforest animals to meet between the bus stops.
 
 ![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
 
-- **Ten pals**, each with its own voice, trick, favorite food, talent and mini-game. Swap between them any time; the ones you leave wait for you and never go hungry.
+- **Eleven pals**, each with its own voice, trick, favorite foods and talent. Swap between them any time; the ones you leave wait for you and never go hungry.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
 - **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
 - **Holiday scenery is up to you:** evenings in season, all day, never, or one favorite season for good. An alert can tell you when each season starts.
 - **Work out together, cartoon style.** Once your pulse passes about 100, or you walk briskly, your pal's legs blur into wheels and the world smears past. Every step fills a boost, and a full one sends your pal rocketing off the screen. The watch can offer to start when it notices you exercising.
 - **Arcade polish:** Personal Best high scores per mini-game, pre-game countdown, floating score popups, tap-the-bubble quick care, and visual stat bars.
-- **One pal everywhere, if you want it.** Say yes on the phone and your watch, your phone and the website game share one pal: pick one anywhere and it changes on all of them.
-- **One pal everywhere, by itself.** Your watch and phone share one pal from the start. Add the website with one tap. Stop it any time and each device has its own again.
+- **One pal everywhere, by itself.** Your watch and phone share one pal from the start: pick one on either and it changes on both. Add the website game with one tap. Stop it any time and each device has its own again.
 - **No ads and no account.** Your pals are saved on your own watch and phone. Only the phone app can use the internet, and only once you add the website: it tells the site which pal you picked and when, under a random code, and nothing about you. Your heart rate is read only while a workout is open on the watch. It is never saved and never leaves the watch.
 - **They never die.** After ten days a pal can retire to the ranch and pass a small bonus to the next egg.
 
@@ -32,6 +31,7 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 | Blue Lacy | Good manners, ignores pings | Tap what peeks out, but not the skunk | howls |
 | Painted Bunting | Sings itself happy | Repeat the tune | sings |
 | Bobcat | Feeds itself at night | Tap what peeks out, but not the skunk | pounces |
+| Red fox | Digs up a buried snack when it gets hungry | Tap what peeks out, but not the skunk | dives nose first |
 
 ![The ten mini-games on the watch](docs/img/games.png)
 
@@ -96,7 +96,7 @@ Menu names can differ a little between watches. It has only been tried on a Pixe
 Each animal is one file in [`animals/`](core/src/main/kotlin/com/firestarterpro/wildellum/animals): names, voice, egg, game and drawing.
 
 1. Add its name to the end of `Species` in `Pet.kt`, with a talent and two favorite foods. Never reorder the list, because saves depend on it.
-2. Copy the closest file in `animals/`, then change the words, sounds and shapes. Pals are drawn from the feet up with simple shapes, so ears, legs and tails can move on their own.
+2. Copy the closest file in `animals/`, then change the words, sounds, sizes and moves. Its pictures go in `core/src/main/resources/pals/`: eight poses of about 640 x 480 pixels, made small by `tools/pal_art.py`.
 3. List it in `Animals` in `Animal.kt`. For a new talent, add its rule to `Engine`; for a new game, add a class to `Games.kt`.
 4. Run the tests. They check that nothing is missing and play its game, and they draw every pose to `preview/`.
 

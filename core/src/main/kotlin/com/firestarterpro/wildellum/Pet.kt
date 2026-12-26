@@ -3,14 +3,14 @@ package com.firestarterpro.wildellum
 import kotlin.random.Random
 
 /** One thing each animal is naturally good at. The rules for each are in [Engine]. */
-enum class Trait { DIGGER, TOUGH, DUSK, FAST, BASKER, TIRELESS, HEATPROOF, WATCHDOG, SONGBIRD, PROWLER }
+enum class Trait { DIGGER, TOUGH, DUSK, FAST, BASKER, TIRELESS, HEATPROOF, WATCHDOG, SONGBIRD, PROWLER, CACHER }
 
 /** Saves use these names and retired pets use their order, so only ever add new ones at the end. */
 enum class Species(val trait: Trait, val ranchLove: Food, val metroLove: Food, val wont: Food? = null) {
     ARMADILLO(Trait.DIGGER, Food.KOLACHE, Food.CORNER_SNACK), LONGHORN(Trait.TOUGH, Food.SWEET_TEA, Food.RAMEN, wont = Food.BRISKET), BAT(Trait.DUSK, Food.SWEET_TEA, Food.COFFEE),
     ROADRUNNER(Trait.FAST, Food.BREAKFAST_TACO, Food.COFFEE), SLIDER(Trait.BASKER, Food.KOLACHE, Food.RAMEN), MUSTANG(Trait.TIRELESS, Food.SWEET_TEA, Food.CORNER_SNACK),
     LIZARD(Trait.HEATPROOF, Food.BREAKFAST_TACO, Food.TRUCK_TACO), LACY(Trait.WATCHDOG, Food.BRISKET, Food.TRUCK_TACO), BUNTING(Trait.SONGBIRD, Food.KOLACHE, Food.CORNER_SNACK),
-    BOBCAT(Trait.PROWLER, Food.BRISKET, Food.RAMEN);
+    BOBCAT(Trait.PROWLER, Food.BRISKET, Food.RAMEN), FOX(Trait.CACHER, Food.KOLACHE, Food.TRUCK_TACO);
     fun loves(f: Food) = f == ranchLove || f == metroLove
 }
 enum class Zone { RANCH, METRO; val other get() = if (this == RANCH) METRO else RANCH }
@@ -119,6 +119,8 @@ class Engine(val hourAt: (Long) -> Int) {
             add(p, -(if (hot) 0.27f else 0.21f) * m * ease * quiet, -bored * m * ease * quiet, if (sunny) 0f else -(if (p.overstim) 0.2f else 0.1f) * m * ease)
             if (trait == Trait.DUSK && hour >= 17 || trait == Trait.HEATPROOF && w == Weather.HEAT) add(p, hype = 0.22f * m)
             if (trait == Trait.DIGGER && t % 240 < STEP) add(p, grub = 12f)
+            // Only when it gets hungry, so it still likes to be fed.
+            if (trait == Trait.CACHER && p.grub < 45f && t % 60 < STEP) add(p, grub = 10f)
             p.commute = (p.commute + m * 0.42f * if (trait == Trait.FAST) 1.6f else 1f).coerceAtMost(100f)
             p.messClock += STEP
             if (p.messClock >= 200) { p.messClock = 0; if (p.mess < 3) p.mess++ }

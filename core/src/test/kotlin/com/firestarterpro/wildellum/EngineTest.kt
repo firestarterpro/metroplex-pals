@@ -30,7 +30,7 @@ class EngineTest {
     @Test fun `saving and loading gives the same pet back`() { val p = hatched(); e.tick(p, noon + 700); p.legacy = "01,12"; assertEquals(p, Save.read(Save.write(p))); assertNull(Save.read("")); assertNull(Save.read("junk")) }
     @Test fun `every word exists in every language`() { for (l in Lang.entries) { val w = Words(l); for (z in Zone.entries) { listOf(w.feed(z), w.play(z), w.clean(z), w.sleep(z), w.discipline(z), w.health(z), w.focus(z)).forEach { assertTrue(it.isNotBlank()) }; Need.entries.drop(1).forEach { assertTrue(w.need(it, z).isNotBlank()) } }; Games.entries.forEach { assertTrue(w.gameHint(it).isNotBlank()) }; Food.entries.forEach { assertTrue(w.food(it).isNotBlank()); assertNotNull(Icons.food[it]) }; Event.entries.drop(1).forEach { assertTrue(w.event(it).isNotBlank()) } } }
 
-    // ---- the ten animals ----
+    // ---- the animals ----
     @Test fun `every animal has a file, a voice, a game and names in every language`() {
         assertEquals(Species.entries.toList(), Animals.all.map { it.species }); assertEquals(Species.entries.size, Species.entries.map { it.trait }.distinct().size)
         for (k in Species.entries) for (l in Lang.entries) { val w = Words(l); assertTrue(w.species(k).isNotBlank()); assertTrue(w.knack(k).isNotBlank()); for (p in Path.entries) assertTrue(w.grown(Pet(k, path = p)).isNotBlank()); assertTrue(Synth.render(Animals.of(k).voice).any { it > 3000 }); assertEquals(Zone.RANCH, k.ranchLove.zone); assertEquals(Zone.METRO, k.metroLove.zone) }
@@ -39,6 +39,12 @@ class EngineTest {
     @Test fun `the roadrunner commutes faster`() = assertTrue(day(Species.ROADRUNNER, minutes = 120).commute > day(Species.MUSTANG, minutes = 120).commute * 1.3f)
     @Test fun `the slider stays rested in daylight`() { val a = (1..20).sumOf { s -> day(Species.SLIDER) { it.seed = s }.rest.toDouble() }; val b = (1..20).sumOf { s -> day(Species.MUSTANG) { it.seed = s }.rest.toDouble() }; assertTrue(a > b + 100) }
     @Test fun `the armadillo digs up snacks`() = assertTrue(day(Species.ARMADILLO).grub > day(Species.MUSTANG).grub)
+    @Test fun `the fox digs up a snack once it is hungry`() {
+        fun left(k: Species, had: Float, minutes: Int): Float { val p = day(k, minutes = minutes) { it.grub = had }; return p.grub }
+        assertTrue(left(Species.FOX, 50f, 240) > left(Species.MUSTANG, 50f, 240) + 15f)
+        assertEquals("a full fox eats nothing extra", left(Species.MUSTANG, 100f, 120), left(Species.FOX, 100f, 120), .01f)
+        assertTrue("it still wants to be fed", left(Species.FOX, 45f, 600) < 45f)
+    }
     @Test fun `the bobcat hunts at night`() { val night = noon + 11 * 60; assertTrue(day(Species.BOBCAT, night, 300).grub > 70f); assertTrue(day(Species.MUSTANG, night, 300).grub < 70f) }
     @Test fun `the bunting keeps itself cheerful`() = assertTrue(day(Species.BUNTING).hype > day(Species.MUSTANG).hype)
     @Test fun `the bat perks up at dusk`() { val dusk = noon + 5 * 60; assertTrue(day(Species.BAT, dusk, 240).hype > day(Species.MUSTANG, dusk, 240).hype + 20) }
