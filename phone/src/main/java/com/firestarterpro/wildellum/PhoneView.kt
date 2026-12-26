@@ -327,7 +327,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     /** Shown at the first start, after starting over, and from More. Closing it early is fine: it counts as seen. */
     private fun startTour(at: Int = 0) { store.toured = true; card = at.coerceIn(0, Tour.phone.size - 1); sheet = Sheet.TOUR; invalidate() }
     private fun tourSheet(x: Float, w: Float) {
-        val t = Tour.phone[card]; val last = card == Tour.phone.size - 1; val room = Tour.phone.maxOf { kit.tall(pocket.of(it.text[0]), w - 4, 9.4f) }; var y = board(158f + room, pocket.of(t.title))
+        val t = Tour.phone[card]; val last = card == Tour.phone.size - 1; val room = Tour.phone.maxOf { kit.tall(pocket.of(it.text[0]), w - 4, 9.4f) }; var y = board(168f + room, pocket.of(t.title))
         kit.pic(t.res, uw / 2 - 24, y + 2, 48f); y += 60; kit.para(pocket.of(t.text[0]), x + 2, y, w - 4, DARK, 9.4f); y += room + 6
         for (i in Tour.phone.indices) kit.pip(i <= card, uw / 2 - Tour.phone.size * 6 + i * 12, y); y += 14
         kit.button(x, y, w / 2 - 2, 32f, pocket.skip, "close") { sheet = Sheet.NONE; host.hands.buzz(Buzz.TICK) }
