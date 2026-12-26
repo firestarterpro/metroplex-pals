@@ -31,16 +31,18 @@ class PhoneStore(ctx: Context) {
     val engine = Engine { Instant.ofEpochSecond(it * 60).atZone(ZoneId.systemDefault()).hour }.also { it.sky = Weather.entries.find { w -> w.name == sp.getString("sky", null) } }
     /** Set for made-up pals in demos, so they are never saved. */
     var frozen = false
-    val barn = Barn(Save.read(sp.getString("pet", null)), Species.entries.mapNotNull { k -> Save.read(sp.getString("park_$k", null))?.let { k to it } }.toMap(LinkedHashMap()), sp.getString("legacy", "") ?: "").also { it.pickAt = sp.getLong("pickAt", 0) }
+    val barn = Barn(Save.read(sp.getString("pet", null)), Species.entries.mapNotNull { k -> Save.read(sp.getString("park_$k", null))?.let { k to it } }.toMap(LinkedHashMap()), sp.getString("legacy", "") ?: "").also { it.pickAt = sp.getLong("pickAt", 0); for (k in Species.entries) Save.readAll(sp.getString("past_$k", null)).let { l -> if (l.isNotEmpty()) it.past[k] = l } }
     var book = Book(sp.getString("book", null)); private set
     fun fill(all: Boolean) { book = Book(if (all) Wild.all.joinToString(",") { "${it.id}:3" } else null); save() }
-    fun save() { if (frozen) return; val e = sp.edit(); barn.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) barn.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k"); e.putString("legacy", barn.legacy).putLong("pickAt", barn.pickAt).putString("book", book.write()).putString("sky", engine.sky?.name).apply() }
+    fun save() { if (frozen) return; val e = sp.edit(); barn.pet?.let { e.putString("pet", Save.write(it)) } ?: e.remove("pet"); for (k in Species.entries) barn.parked[k]?.let { e.putString("park_$k", Save.write(it)) } ?: e.remove("park_$k"); for ((k, l) in barn.past) if (l.isEmpty()) e.remove("past_$k") else e.putString("past_$k", Save.writeAll(l)); e.putString("legacy", barn.legacy).putLong("pickAt", barn.pickAt).putString("book", book.write()).putString("sky", engine.sky?.name).apply() }
     /** This phone's own name in its requests, made up once. */
     private val me: String get() = sp.getString("me", null) ?: Random.nextInt(0x1000, 0xFFFF).toString(16).also { sp.edit().putString("me", it).apply() }
     val outbox = Outbox(me, sp.getString("outbox", null)); fun saveOutbox() = sp.edit().putString("outbox", outbox.write()).apply()
     var report: String? get() = sp.getString("report", null); set(v) = sp.edit().putString("report", v).apply()
     var pass: String? get() = sp.getString("pass", null); set(v) = sp.edit().putString("pass", v).apply()
     // One pal on every device: whether the player wants it, the code shared with the website, the newest choice anywhere, and this phone's own pal while it rests.
+    /** True once the walkthrough has been shown. */
+    var toured: Boolean get() = sp.getBoolean("toured", false); set(v) { if (!frozen) sp.edit().putBoolean("toured", v).apply() }
     /** True once the pop-up has been shown. It comes by itself only the first time. */
     var askedSync: Boolean get() = sp.getBoolean("askedSync", false); set(v) { if (!frozen) sp.edit().putBoolean("askedSync", v).apply() }
     /** On from the start, until the player stops it (owner, 2026-12-26). Made-up pals in demos keep to themselves. */

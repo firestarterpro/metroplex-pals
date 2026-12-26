@@ -80,16 +80,22 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     /** Today as month * 100 + day. */
     private val today: Int get() = demoDay ?: Calendar.getInstance().let { (it.get(Calendar.MONTH) + 1) * 100 + it.get(Calendar.DAY_OF_MONTH) }
 
-    /** The pop-up of the first start: how to share one pal with the phone and the website. It is set up on the phone, because that is where typing and links are easy. */
-    private var card = false
-    /** The phone has just turned it on. */
-    fun joined() { card = false; if (running && (mode == Mode.HOME || mode == Mode.PICK)) { say(Pocket(store.lang).wristIn, 4000); host.buzz(Buzz.HEART) } }
+    /** Which card of the walkthrough is up, or -1. It comes by itself at the first start, after starting over, and from the settings. */
+    private var tour = -1; private val cards by lazy { Tour.wrist(!host.phone) }
+    private fun startTour(at: Int = 0) { tour = at; crownSum = 0f; host.backTrap(true); invalidate() }
+    private fun turn(d: Int) { if (tour + d >= cards.size) endTour() else { tour = (tour + d).coerceAtLeast(0); host.buzz(Buzz.TICK) } }
+    private fun endTour() { tour = -1; store.toured = true; crownSum = 0f; crownRest = ms + 700; host.buzz(Buzz.HEART); host.backTrap(trapped()) }
+    /** The phone has just turned on sharing one pal. */
+    fun joined() { if (running && (mode == Mode.HOME || mode == Mode.PICK)) { say(Pocket(store.lang).wristIn, 4000); host.buzz(Buzz.HEART) } }
     private fun card(c: Canvas) {
-        val p = Pocket(store.lang); pill.color = 0xD90B0D18.toInt(); c.drawCircle(width / 2f, height / 2f, width / 2f, pill)
-        for ((i, s) in p.wristAsk.withIndex()) line(c, s, .25f + i * .085f, .064f, Scenes.RAIL, .74f); for ((i, s) in p.wristHow.withIndex()) line(c, s, .47f + i * .08f, .056f, wide = .84f)
-        pill.color = Scenes.RAIL; c.drawRoundRect(width * .3f, height * .68f, width * .7f, height * .82f, height * .07f, height * .07f, pill); text.textSize = height * .06f; text.color = 0xFF0B0D18.toInt(); c.drawText(p.wristOk, width / 2f, height * .77f, text)
+        val p = Pocket(store.lang); val k = cards.getOrNull(tour) ?: return; val last = tour == cards.size - 1; pill.color = 0xF00B0D18.toInt(); c.drawCircle(width / 2f, height / 2f, width / 2f, pill)
+        resBmp(k.res)?.let { val r = width * .085f; c.drawBitmap(it, null, RectF(width / 2f - r, height * .15f - r, width / 2f + r, height * .15f + r), crisp) }
+        line(c, words.of(k.title), .315f, .066f, Scenes.RAIL, .74f); for ((i, s) in k.text.withIndex()) line(c, words.of(s), .41f + i * .078f, .056f, wide = .84f)
+        pill.color = Scenes.RAIL; c.drawRoundRect(width * .3f, height * .645f, width * .7f, height * .775f, height * .065f, height * .065f, pill); text.textSize = height * .058f; text.color = 0xFF0B0D18.toInt(); c.drawText(if (last) p.wristOk else p.next, width / 2f, height * .73f, text)
+        for (d in cards.indices) { pill.color = if (d == tour) Color.WHITE else 0x55FFFFFF; c.drawCircle(width / 2f + (d - (cards.size - 1) / 2f) * width * .036f, height * .82f, width * .01f, pill) }
+        if (!last) line(c, p.skip, .91f, .054f, 0xFFB8C0D8.toInt(), .3f)
     }
-    fun resume() { running = true; card = !store.askedSync && !store.frozen && !host.phone; missed += store.takeNews(); tickAt = 0; lastFrame = 0; shared = null; visitor = ""; visitAt = ms + 12_000; requestFocus(); rejoin(); invalidate() }
+    fun resume() { running = true; if (tour < 0 && !store.toured && !store.frozen && !host.phone) startTour(); kept = pet?.let { store.lives(it.species).size } ?: 0; missed += store.takeNews(); tickAt = 0; lastFrame = 0; shared = null; visitor = ""; visitAt = ms + 12_000; requestFocus(); rejoin(); invalidate() }
     fun pause() { running = false; swept(); if (mode == Mode.GAME || mode == Mode.ALONG) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) }; store.keepNews(missed); missed.clear() }
     /** Says once that a new season has begun, when nothing else is being said. */
     private fun greet() {
@@ -99,18 +105,21 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     fun say(s: String, forMs: Long = 2600) { said = s; saidUntil = ms + forMs }
 
+    /** True while going back leads somewhere inside the app. */
+    private fun trapped() = tour >= 0 || mode != Mode.HOME && !(mode == Mode.PICK && ask == Pick.PAL && pet == null)
     private fun go(m: Mode) {
         if (m != Mode.HOME && m != Mode.MENU) swept()
-        mode = m; keepScreenOn = m == Mode.GAME || m == Mode.RIDE || m == Mode.ALONG; host.tiltOn(m == Mode.GAME || m == Mode.ALONG); host.pulse(m == Mode.WORKOUT); host.backTrap(m != Mode.HOME && !(m == Mode.PICK && ask == Pick.PAL && pet == null))
+        mode = m; keepScreenOn = m == Mode.GAME || m == Mode.RIDE || m == Mode.ALONG; host.tiltOn(m == Mode.GAME || m == Mode.ALONG); host.pulse(m == Mode.WORKOUT); host.backTrap(trapped())
         sure = false; crownSum = 0f; slide = 0f
     }
     /** One step back. False when there is nowhere left to go. */
-    fun back(): Boolean = when (mode) {
+    fun back(): Boolean = if (tour >= 0) { endTour(); true } else when (mode) {
         Mode.MENU -> { up?.invoke() ?: go(Mode.HOME); true }
         Mode.WORKOUT -> { endWorkout(); true }
         Mode.GAME, Mode.STATS, Mode.RIDE -> { go(Mode.HOME); true }
         Mode.ALONG -> { quitGame = sense?.game ?: 0; leaveAlong(); true }
         Mode.PICK -> when {
+            ask == Pick.START && over -> { openMenu(12); openSettings(); true }
             ask == Pick.START -> { chooser(Pick.PAL, askFor.ordinal); true }
             ask != Pick.PAL -> { openStyle(ask.ordinal - Pick.LOOK.ordinal); true }
             pet != null -> { go(Mode.HOME); true }
@@ -177,17 +186,28 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             if (host.phone) null else Item(Icons.health, words.spot(store.spot), true, "icon_health_heart") { host.toggleSpot(); openSettings(4) },
             Item(Icons.buzz, words.buzz(store.buzz), true, "icon_vibration_watch") { store.buzz = !store.buzz; host.buzz(Buzz.HEART); openSettings(k) },
             Item(Icons.note, words.sound(store.sound), true, "icon_music_note") { store.sound = !store.sound; host.sing(Animals.of(p.species).voice); openSettings(k + 1) },
-            if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true, "icon_retire_barn") { confirm { store.legacy = eng.retire(p); newEgg() } }
-            else Item(Icons.egg, words.startOver(), true, "icon_spotted_egg") { confirm { newEgg() } }), start, toRoot, ::openSettings)
+            Item(Icons.paw, words.tour(), true, "icon_step_bonus_shoe") { go(Mode.HOME); startTour() },
+            Item(Icons.egg, words.startOver(), true, "icon_spotted_egg", words.started()) { askFor = p.species; host.buzz(Buzz.TICK); chooser(Pick.START, 0, true) },
+            store.lives(p.species).size.let { if (it == 0) null else Item(Icons.paw, words.bringBack(), true, "icon_wakeup_sun", words.kept(it)) { relive(Do.BACK) } },
+            if (eng.canRetire(p, now)) Item(Icons.ranch, words.retire(), true, "icon_retire_barn") { confirm { retire(p) } } else null), start, toRoot, ::openSettings)
     }
-    /** Giving up a pet takes two taps. */
+    /** Retiring takes two taps. */
     private fun confirm(f: () -> Unit) { if (sure) { sure = false; f() } else { sure = true; host.buzz(Buzz.THUD) } }
-    private fun newEgg() { store.picked(); pet = null; missed.clear(); store.clearPet(); chooser(Pick.PAL, 0) }
+    /** A retired pal earns its star and waits in its slot like any other. */
+    private fun retire(p: Pet) { store.legacy = eng.retire(p); p.retired = true; store.picked(); store.park(p); pet = null; missed.clear(); store.clearPet(); chooser(Pick.PAL, p.species.ordinal) }
+    /** How many earlier lives the slot of the pal that is out keeps. */
+    private var kept = 0
+    /** Starts the pal that is out over, or brings back the life before. The rules in Care keep the other one. */
+    private fun relive(act: Do, look: Look = Look.OWN) {
+        val p = pet ?: return; val b = store.barn(p); if (Care(eng).apply(b, Ask("here", act, "$look:${p.species}", now), now) != Answer.DONE) return
+        store.save(b); pet = b.pet; fresh(); kept = b.lives(p.species); go(Mode.HOME); crownRest = ms + 1500; host.buzz(Buzz.HEART); if (pet?.stage != Stage.EGG) { awake(); host.sing(Animals.of(p.species).voice) }
+        if (act == Do.FRESH) { say(words.started(), 3500); startTour() } else say(words.broughtBack(), 3000)
+    }
     /** Debug builds only: opens a screen without touching the watch, so screenshots never send taps to a lock screen. */
     fun demoOpen(s: String, pick: Int = 0) {
         keepScreenOn = true; val p = pet
         when (s) { "game" -> startGame(); "ride" -> startRide(); "swap" -> chooser(Pick.PAL, (p?.species?.ordinal ?: 0) + 1); "menu" -> openMenu(pick); "games" -> { openMenu(1); openGames(pick) }; "style" -> { openMenu(10); openStyle(pick) }; "look" -> chooser(Pick.LOOK, pick); "hats" -> chooser(Pick.HAT, pick); "scenery" -> chooser(Pick.SCENE, pick); "start" -> { askFor = p?.species ?: Species.LACY; chooser(Pick.START, pick) }; "workout" -> startWorkout()
-             "food" -> { openMenu(); openFood() }; "settings" -> { openMenu(); openSettings(pick) }; "sync" -> card = true; "stats" -> go(Mode.STATS); "along", "alongtrail" -> demoAlong(s == "alongtrail", pick); "tap" -> tapPet(); "brisket" -> eat(Food.BRISKET); "love" -> p?.let { eat(it.species.ranchLove) } }
+             "food" -> { openMenu(); openFood() }; "settings" -> { openMenu(); openSettings(pick) }; "sync" -> startTour(cards.size - 1); "tour" -> startTour(pick); "stats" -> go(Mode.STATS); "along", "alongtrail" -> demoAlong(s == "alongtrail", pick); "tap" -> tapPet(); "brisket" -> eat(Food.BRISKET); "love" -> p?.let { eat(it.species.ranchLove) } }
         keepScreenOn = true
     }
     fun refreshMenu() { if (mode == Mode.MENU) again(at) }
@@ -284,7 +304,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val new = asks.filter { it.id !in b.done }.sortedBy { it.at }; val any = Care(eng).work(b, asks, now); if (!any && b.news.isEmpty()) return
         // Off screen it stays in the save, and is told on the way back in.
         val news = if (running) b.takeNews() else emptyList()
-        store.cool(was, b); store.save(b); pet = b.pet; val p = b.pet ?: return; if (p !== was) fresh(); missed += news; if (!any) return
+        store.cool(was, b); store.save(b); pet = b.pet; val p = b.pet ?: return; if (p !== was) fresh(); kept = b.lives(p.species); missed += news; if (!any) return
         val got = new.mapNotNull { a -> b.done[a.id]?.second?.takeIf { it in SHOWN }?.let { a to it } }; if (got.isEmpty()) return
         val left = got.any { it.first.act == Do.RIDE && it.second == Answer.DONE }
         if (p !== was) {
@@ -294,7 +314,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         } else if (mode == Mode.MENU || mode == Mode.STATS || mode == Mode.RIDE && left) { go(Mode.HOME); crownRest = ms + 1500 }
         // Nothing buzzes or talks over a game. The ring around the edge moves all the same.
         if (!running || mode == Mode.GAME || mode == Mode.ALONG) return
-        for ((a, what) in got.drop(got.indexOfLast { it.first.act == Do.SWAP }.coerceAtLeast(0))) show(p, a, what)
+        for ((a, what) in got.drop(got.indexOfLast { it.first.act in listOf(Do.SWAP, Do.FRESH, Do.BACK) }.coerceAtLeast(0))) show(p, a, what)
     }
     private fun show(p: Pet, a: Ask, what: Answer) {
         val done = what == Answer.DONE; if (a.act != Do.SLEEP) awake()
@@ -310,6 +330,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             Do.WARM -> if (done) warmed(p)
             Do.HAT, Do.LOOK -> if (a.arg.substringAfter(':', p.species.name) == p.species.name) { trickAt = ms; host.buzz(Buzz.HEART) }
             Do.SWAP -> { host.buzz(Buzz.HEART); if (p.stage != Stage.EGG) host.sing(Animals.of(p.species).voice) }
+            Do.FRESH, Do.BACK -> { say(if (a.act == Do.BACK) words.broughtBack() else words.started(), 3000); host.buzz(Buzz.HEART); if (p.stage != Stage.EGG) host.sing(Animals.of(p.species).voice) }
             Do.RIDE -> arrived(p)
             Do.PLAY -> { partyUntil = ms + 1200; host.buzz(Buzz.HEART) }
         }
@@ -419,11 +440,18 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     private var downX = 0f; private var downY = 0f; private var lastX = 0f; private var downMode = Mode.HOME; private var held = false
     /** True for a touch that began right after a game or a ride. Those taps were meant for what has just ended. A swipe still counts. */
     private var resting = false
-    private val hold = Runnable { if (downMode == Mode.HOME && mode == Mode.HOME && pet?.stage != Stage.EGG) { held = true; clockIn() } }
+    /** True for a finger that came down on the walkthrough, so it does nothing to what is underneath. */
+    private var touring = false
+    private val hold = Runnable { if (downMode == Mode.HOME && mode == Mode.HOME) { if (pet?.stage != Stage.EGG) { held = true; clockIn() } else if (kept > 0) { held = true; relive(Do.BACK) } } }
 
     @SuppressLint("ClickableViewAccessibility")
     override fun onTouchEvent(e: MotionEvent): Boolean {
-        if (card) { if (e.actionMasked == MotionEvent.ACTION_UP) { card = false; store.askedSync = true; host.buzz(Buzz.TICK) }; return true }
+        if (tour >= 0) {
+            if (e.actionMasked == MotionEvent.ACTION_DOWN) { downX = e.x; downY = e.y; touring = true }
+            if (e.actionMasked == MotionEvent.ACTION_UP && touring) { touring = false; val dx = e.x - downX; if (abs(dx) > width * .14f) turn(if (dx < 0) 1 else -1) else if (e.y > height * .85f && tour < cards.size - 1) endTour() else turn(1) }
+            return true
+        }
+        if (touring) { if (e.actionMasked == MotionEvent.ACTION_DOWN) touring = false else return true }
         when (e.actionMasked) {
             MotionEvent.ACTION_DOWN -> { downX = e.x; downY = e.y; lastX = e.x; downMode = mode; held = false; resting = mode == Mode.HOME && ms < crownRest; if (!resting) postDelayed(hold, 600); if (mode == Mode.GAME) { moves.held = true; moves.taps += e.x / width * n to e.y / height * n }; if (mode == Mode.ALONG && e.x >= width * .16f) tapped() }
             MotionEvent.ACTION_MOVE -> {
@@ -477,11 +505,13 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         return true
     }
     private val choices get() = when (ask) { Pick.PAL -> Species.entries.size; Pick.START, Pick.LOOK -> Look.entries.size; Pick.HAT -> Hat.entries.size; Pick.SCENE -> Scenery.all.size }
-    private fun chooser(a: Pick, start: Int) { ask = a; at = start; go(Mode.PICK) }
+    /** True while a pal that is already here is being started over. */
+    private var over = false
+    private fun chooser(a: Pick, start: Int, again: Boolean = false) { over = again; ask = a; at = start; go(Mode.PICK) }
     private fun choose(i: Int) {
         when (ask) {
             Pick.PAL -> { val k = Species.entries[i]; if (pet?.species == k || store.parked(k) != null) bring(k) else { askFor = k; host.buzz(Buzz.TICK); chooser(Pick.START, 0) }; return }
-            Pick.START -> { bring(askFor, Look.entries[i]); return }
+            Pick.START -> { if (over) relive(Do.FRESH, Look.entries[i]) else bring(askFor, Look.entries[i]); return }
             Pick.LOOK -> pet?.look = Look.entries[i]
             Pick.HAT -> pet?.hat = Hat.entries[i]
             Pick.SCENE -> { scenery = Scenery.all[i]; store.scenery = scenery }
@@ -491,7 +521,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     /** Brings out another pal, or a new one if there is none of that kind yet: an egg, or the age that was asked for. The one that was out waits, unchanged, until it is picked again. */
     private fun bring(k: Species, look: Look = Look.OWN) {
         val out = pet; store.picked()
-        if (out?.species != k) { out?.let { store.park(it) }; pet = (store.parked(k)?.let { eng.fetch(it, now, store.legacy) } ?: eng.ready(k, look, now, store.legacy)).also { store.save(it) }; store.unpark(k); fresh() }
+        if (out?.species != k) { out?.let { store.park(it) }; pet = (store.parked(k)?.let { eng.fetch(it, now, store.legacy) } ?: eng.ready(k, look, now, store.legacy)).also { store.save(it) }; store.unpark(k); fresh(); kept = store.lives(k).size }
         host.buzz(Buzz.HEART); if (pet?.stage != Stage.EGG) { awake(); host.sing(Animals.of(k).voice) }; go(Mode.HOME)
     }
     /** A pal that has just come out starts from the middle, with nothing left over from the one before. */
@@ -506,8 +536,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
 
     override fun onGenericMotionEvent(e: MotionEvent): Boolean {
         if (e.action != MotionEvent.ACTION_SCROLL || !e.isFromSource(InputDevice.SOURCE_ROTARY_ENCODER)) return super.onGenericMotionEvent(e)
-        if (card) return true
         val d = -e.getAxisValue(MotionEvent.AXIS_SCROLL) * factor; crownSum += d
+        if (tour >= 0) { if (abs(crownSum) > 56) { turn(sign(crownSum).toInt()); crownSum = 0f }; return true }
         when (mode) {
             Mode.HOME -> if (ms < crownRest) { crownSum = 0f; crownRest = maxOf(crownRest, ms + 700) } else if (abs(crownSum) > 40) { crownSum = 0f; if (pet?.stage == Stage.EGG) tapEgg() else openMenu() }
             Mode.MENU, Mode.PICK -> if (abs(crownSum) > 56) { move(sign(crownSum).toInt()); crownSum = 0f }
@@ -538,7 +568,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         bmp.setPixels(o.a, 0, n, 0, 0, n, n)
         c.drawColor(Color.BLACK); c.drawBitmap(bmp, null, RectF(0f, 0f, width.toFloat(), height.toFloat()), smooth)
         if (mode == Mode.MENU) drawMenuIcons(c)
-        if (card) card(c) else words(c, p, t)
+        if (tour >= 0) card(c) else words(c, p, t)
         // One booking at a time, or every interruption would leave one more loop running. Fast scenes count the drawing time in, and book a little early to catch every second screen refresh: 30 a second. Calm ones rest after drawing, to save the battery.
         val quick = mode == Mode.GAME || mode == Mode.RIDE || abs(slide) > .05f || mode == Mode.WORKOUT && dash.whirl || mode == Mode.ALONG && sense?.scene != Outing.EXPLORE
         removeCallbacks(nextFrame); if (running) postDelayed(nextFrame, if (quick) (28 - (ms - m)).coerceAtLeast(1) else if (mode == Mode.WORKOUT || mode == Mode.ALONG) 33 else 70)
@@ -741,7 +771,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
                 if (ms < saidUntil && dash.act == Act.RUN) line(c, said, .9f, .05f, box = true, wide = .54f)
                 else line(c, if (dash.near || dash.act == Act.WIND) pace else "$pace · ${words.minutes((now - sweatFrom).toInt())}", .9f, .05f, Scenes.RAIL, .54f, true)
             }
-            p == null || mode == Mode.PICK -> { val k = Species.entries[at.mod(Species.entries.size)]; line(c, if (p == null) words.pickEgg() else words.pickPal(), .23f, .064f, box = true); line(c, words.species(k), .79f, .068f, Scenes.RAIL, .66f); line(c, words.knack(k), .87f, .05f, wide = .5f) }
+            p == null || mode == Mode.PICK -> { val k = Species.entries[at.mod(Species.entries.size)]; val here = if (p?.species == k) p else store.parked(k); line(c, words.slot(k), .165f, .05f, Scenes.RAIL, .46f, true); line(c, if (p == null) words.pickEgg() else words.pickPal(), .245f, .056f, box = true); line(c, words.species(k), .79f, .068f, Scenes.RAIL, .66f); line(c, if (here == null) words.slotNew() else words.stage(here), .87f, .05f, wide = .5f) }
             mode == Mode.MENU -> {
                 val i = items.getOrNull(at) ?: return
                 line(c, if (sure) words.sure() else i.label, .76f, .078f, if (sure) Scenes.GRUB else Color.WHITE); line(c, i.note, .825f, .052f, Scenes.RAIL, .6f); val low = if (i.note.isEmpty()) .84f else .875f
@@ -774,7 +804,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
                 if (ms < saidUntil) line(c, said, .24f, .064f, box = true, wide = .7f) else if (s?.scene == Outing.ARCADE || s?.scene == Outing.DASH) line(c, "${s.score}", .2f, .11f, Scenes.RAIL)
             }
             ms < saidUntil -> line(c, said, .24f, .064f, box = true, wide = .7f)
-            mode == Mode.HOME && p.stage == Stage.EGG -> line(c, words.rubEgg(), .24f, .064f, box = true)
+            mode == Mode.HOME && p.stage == Stage.EGG -> { line(c, words.rubEgg(), .24f, .064f, box = true); if (kept > 0) line(c, words.holdBack(), .9f, .048f, Scenes.RAIL, .54f, true) }
             mode == Mode.HOME -> {
                 if (eng.clockedIn(p, now)) line(c, "${words.focus(p.zone)} ${words.minutes((p.clockInUntil - now).toInt())}", .24f, .064f, box = true)
                 else if (store.hint > 0) line(c, words.crownHint(), .24f, .058f, box = true)

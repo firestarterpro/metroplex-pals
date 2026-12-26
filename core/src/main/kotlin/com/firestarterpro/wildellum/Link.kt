@@ -22,8 +22,8 @@ object Wire {
 object Paths { const val REPORT = "/pals/report"; const val ASKS = "/pals/asks"; const val FEEL = "/pals/feel"; const val SENSE = "/pals/sense"; const val PING = "/pals/ping"; const val PONG = "/pals/pong" }
 
 /** The watch's word on its pals. `seq` only goes up, so an old copy that turns up late is ignored. It comes from the clock, not from counting, so a watch app that was removed and put back is still heard. */
-class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Species>, val done: Map<String, Answer>, val pickAt: Long = 0) {
-    fun write() = Wire.write("seq" to seq, "at" to at, "pet" to pet?.let { Save.write(it) }, "parked" to parked.joinToString(","), "done" to done.entries.joinToString(",") { "${it.key}:${it.value}" }, "pick" to pickAt)
+class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Species>, val done: Map<String, Answer>, val pickAt: Long = 0, val slots: List<Slot> = emptyList()) {
+    fun write() = Wire.write("seq" to seq, "at" to at, "pet" to pet?.let { Save.write(it) }, "parked" to parked.joinToString(","), "done" to done.entries.joinToString(",") { "${it.key}:${it.value}" }, "pick" to pickAt, "slots" to slots.joinToString(",") { "${it.kind}:${it.stage}:${it.path}:${it.past}" })
     /** False for a watch app from before 0.8.0, which does not say when its pal was picked. Its picks would be undone, so it is left out until it is updated. */
     val knows get() = pickAt >= 0
     /** True for a watch where nobody has picked a pal yet. */
@@ -32,10 +32,11 @@ class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Specie
     val choice get() = pet?.takeIf { knows }?.let { Choice.of(it.species, pickAt) }
     companion object {
         /** What the phone may know. Workout totals are left out: the phone has no use for them, so they stay on the watch. */
-        fun of(b: Barn, seq: Long, now: Long) = Report(seq, now, b.pet?.copy(workouts = 0, workoutMin = 0), b.parked.keys.toList(), b.done.entries.toList().takeLast(300).associate { it.key to it.value.second }, b.pickAt)
+        fun of(b: Barn, seq: Long, now: Long) = Report(seq, now, b.pet?.copy(workouts = 0, workoutMin = 0), b.parked.keys.toList(), b.done.entries.toList().takeLast(300).associate { it.key to it.value.second }, b.pickAt, b.slots())
         fun read(s: String?): Report? { val m = Wire.read(s) ?: return null
             return Report(m["seq"]?.toLongOrNull() ?: return null, m["at"]?.toLongOrNull() ?: 0, Save.read(m["pet"]), names(m["parked"]).mapNotNull { n -> Species.entries.find { it.name == n } },
-                names(m["done"]).mapNotNull { e -> Answer.entries.find { it.name == e.substringAfter(':') }?.let { e.substringBefore(':') to it } }.toMap(), m["pick"]?.toLongOrNull() ?: -1) }
+                names(m["done"]).mapNotNull { e -> Answer.entries.find { it.name == e.substringAfter(':') }?.let { e.substringBefore(':') to it } }.toMap(), m["pick"]?.toLongOrNull() ?: -1, names(m["slots"]).mapNotNull(::slot)) }
+        private fun slot(s: String): Slot? { val p = s.split(":"); return Slot(Species.entries.find { it.name == p[0] } ?: return null, Stage.entries.find { it.name == p.getOrNull(1) } ?: return null, Path.entries.find { it.name == p.getOrNull(2) } ?: Path.NONE, p.getOrNull(3)?.toIntOrNull()?.coerceAtLeast(0) ?: 0) }
         internal fun names(s: String?) = s.orEmpty().split(",").filter { it.isNotEmpty() }
     }
 }

@@ -42,7 +42,9 @@ data class Pet(
     var asleep: Boolean = false, var clockInUntil: Long = 0, var clockIns: Int = 0,
     var event: Event = Event.NONE, var eventUntil: Long = 0, var seed: Int = 1,
     var legacy: String = "",
-    var look: Look = Look.OWN, var hat: Hat = Hat.OWN, var workouts: Int = 0, var workoutMin: Int = 0
+    var look: Look = Look.OWN, var hat: Hat = Hat.OWN, var workouts: Int = 0, var workoutMin: Int = 0,
+    /** Its star has been counted. It still waits in its slot and can come out again. */
+    var retired: Boolean = false
 ) {
     /** How old and which style it is drawn as. Dressing up never changes its real age, path or needs. */
     val seenStage get() = if (stage == Stage.EGG) stage else look.stage ?: stage
@@ -209,7 +211,7 @@ class Engine(val hourAt: (Long) -> Int) {
         return p
     }
 
-    fun canRetire(p: Pet, now: Long) = p.stage == Stage.ADULT && now - p.bornAt >= RETIRE_AT
+    fun canRetire(p: Pet, now: Long) = !p.retired && p.stage == Stage.ADULT && now - p.bornAt >= RETIRE_AT
     fun retire(p: Pet): String = (if (p.legacy.isEmpty()) "" else p.legacy + ",") + "${p.species.ordinal}${p.path.ordinal}"
 
     fun need(p: Pet, now: Long): Need = when {
@@ -243,8 +245,12 @@ object Save {
         "grub" to p.grub, "hype" to p.hype, "rest" to p.rest, "mess" to p.mess, "messClock" to p.messClock, "sick" to p.sick, "rough" to p.rough, "rowdy" to p.rowdy,
         "rowdyFor" to p.rowdyFor, "overstim" to p.overstim, "misses" to p.misses, "manners" to p.manners, "ranchMin" to p.ranchMin, "metroMin" to p.metroMin,
         "commute" to p.commute, "asleep" to p.asleep, "clockInUntil" to p.clockInUntil, "clockIns" to p.clockIns, "event" to p.event.name, "eventUntil" to p.eventUntil,
-        "seed" to p.seed, "legacy" to p.legacy, "look" to p.look.name, "hat" to p.hat.name, "workouts" to p.workouts, "workoutMin" to p.workoutMin
+        "seed" to p.seed, "legacy" to p.legacy, "look" to p.look.name, "hat" to p.hat.name, "workouts" to p.workouts, "workoutMin" to p.workoutMin, "retired" to p.retired
     ).joinToString(";") { "${it.first}=${it.second}" }
+
+    /** Several pals, one to a line. */
+    fun writeAll(l: List<Pet>) = l.joinToString("\n") { write(it) }
+    fun readAll(s: String?): MutableList<Pet> = s.orEmpty().split("\n").mapNotNullTo(ArrayList()) { read(it) }
 
     fun read(s: String?): Pet? {
         if (s.isNullOrBlank()) return null
@@ -258,6 +264,6 @@ object Save {
             Zone.entries.find { it.name == m["zone"] } ?: Zone.RANCH, l("bornAt"), l("last"), i("warmth"), f("grub", 70f), f("hype", 70f), f("rest", 90f),
             i("mess").coerceIn(0, 3), i("messClock"), b("sick"), i("rough"), b("rowdy"), i("rowdyFor"), b("overstim"), i("misses"), i("manners"), i("ranchMin"), i("metroMin"),
             f("commute", 0f), b("asleep"), l("clockInUntil"), i("clockIns"), Event.entries.find { it.name == m["event"] } ?: Event.NONE, l("eventUntil"), i("seed", 1), m["legacy"] ?: "",
-            Look.entries.find { it.name == m["look"] } ?: Look.OWN, Hat.entries.find { it.name == m["hat"] } ?: Hat.OWN, i("workouts"), i("workoutMin"))
+            Look.entries.find { it.name == m["look"] } ?: Look.OWN, Hat.entries.find { it.name == m["hat"] } ?: Hat.OWN, i("workouts"), i("workoutMin"), b("retired"))
     }
 }
