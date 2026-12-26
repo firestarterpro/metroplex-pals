@@ -19,6 +19,7 @@ The jungle grew up through Dallas overnight, and the trains still run. That is e
 - What you do in one place does not have to change the others. It may open things in them later.
 - **Everything is open for now.** What unlocks what will be designed after the games have been played.
 - Befriended animals are small wild ones that move onto the ranch.
+- Later the same day: one pal on all three, if the player turns syncing on. See version 0.8.0 in [DESIGN.md](../../DESIGN.md).
 
 ## Approaches
 | Way | Trade-off |
@@ -32,7 +33,7 @@ The jungle grew up through Dallas overnight, and the trains still run. That is e
 - **The watch alone changes the watch's pals.** The phone shows the last thing the watch said, and how long ago.
 - **The phone asks.** Each request has its own id, and the watch keeps the ids it has answered in the same save as the pal, so a request counts once however often it arrives. Requests older than two hours never count.
 - **The phone has its own pals too**, so it is a whole game without a watch.
-- **The website and the phone swap a passport**, a short code in a link or on the clipboard. It holds progress in the game and nothing about the player. That is how neither app needs the internet.
+- **The website and the phone swap a passport**, a short code in a link or on the clipboard. It holds progress in the game and nothing about the player. It needs no internet in the app. Sharing one pal (0.8.0) does, and only when the player turns it on.
 
 ## While you play
 | Phone to watch, about ten a second | Watch to phone, up to twenty a second |
