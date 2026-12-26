@@ -250,7 +250,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
             val old = if (sel == Yard.Kind.MINE) barn.find(k) else if (out) p else null; val stage = old?.seenStage ?: if (waits) Stage.KID else Stage.EGG; val path = old?.seenPath ?: Path.NONE; kit.fit(kit.made("pal:$k:$stage:$path") { cutPal(critters.draw(k, Pose(1f, stage = stage, path = path))) }, x + 4, yy + 5, tw - 10, 40f)
             kit.text(words.species(k), x + tw / 2 - 1, yy + 55, DARK, 10f, 0, tw - 10); kit.text(words.knack(k), x + tw / 2 - 1, yy + 64, DIM, 6.8f, 0, tw - 10, false); kit.text(if (out) pocket.out else if (waits) pocket.waits else pocket.fresh, x + tw / 2 - 1, yy + 72.5f, if (out) 0xFF2F7A3A.toInt() else 0xFF8C3A26.toInt(), 7f, 0, tw - 10, false)
             kit.hit(x, yy, tw - 2, 78f) { if (sel == Yard.Kind.GUEST && guest == null && host.report == null) say(unmet) else if (out) { tab = Tab.RANCH } else if (waits) { bring(k, Look.OWN); tab = Tab.RANCH } else { askFor = k; sheet = Sheet.START; host.hands.buzz(Buzz.TICK) } } }
-        return y + 5 * 80
+        return y + (Species.entries.size + 1) / 2 * 80
     }
     private fun cutPal(p: Px) = cut(p.a, p.w, p.h)
 
