@@ -540,7 +540,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     private fun fresh() { px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; sweepAt = 0; missed.clear(); actAt = ms + 5000 }
     private var combo = 0; private var comboAt = 0L
     private fun tapPet() {
-        val p = pet ?: return; combo = if (ms - comboAt < 420) combo + 1 else 1; comboAt = ms; if (combo >= 3) { combo = 0; setOff(Bonus.of(p.species)); return } // The cheat code: three quick taps.
+        val p = pet ?: return; combo = if (ms - comboAt < 500) combo + 1 else 1; comboAt = ms; if (combo >= 3) { combo = 0; setOff(Bonus.of(p.species)); return } // The cheat code: three quick taps.
         val need = eng.need(p, now); val wasAsleep = sleeping(p); awake(); p.asleep = false
         if (wasAsleep) { host.buzz(Buzz.SOFT); return }
         if (ms - trickAt > 900) { eng.dap(p); petted(p) }

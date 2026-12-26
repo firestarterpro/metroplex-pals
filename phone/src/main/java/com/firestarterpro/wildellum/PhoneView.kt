@@ -226,7 +226,7 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     }
     private var tapX = 0f; private var tapY = 0f
     private fun touchYard(x: Float, y: Float) { val a = yard.at(x, y) ?: return; when (a.kind) { Yard.Kind.WILD -> { a.joy = 1.4f; host.hands.buzz(Buzz.SOFT); Wild.of(a.id)?.let { say(it.name) } }
-        else -> { if ((if (a.kind == Yard.Kind.MINE) barn.pet else guest) == null) return; sel = a.kind; combo = if (ms - comboAt < 420) combo + 1 else 1; comboAt = ms; if (combo >= 3 && pal?.stage != Stage.EGG) { combo = 0; pal?.let { setOff(Bonus.of(it.species)) }; return }; ask(if (pal?.stage == Stage.EGG) Do.WARM else Do.PET) } } }
+        else -> { if ((if (a.kind == Yard.Kind.MINE) barn.pet else guest) == null) return; sel = a.kind; combo = if (ms - comboAt < 500) combo + 1 else 1; comboAt = ms; if (combo >= 3 && pal?.stage != Stage.EGG) { combo = 0; pal?.let { setOff(Bonus.of(it.species)) }; return }; ask(if (pal?.stage == Stage.EGG) Do.WARM else Do.PET) } } }
 
     // ---- places to go ----
     private val shots = HashMap<String, Bitmap>()
