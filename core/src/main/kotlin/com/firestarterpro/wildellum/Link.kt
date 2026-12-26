@@ -26,6 +26,8 @@ class Report(val seq: Long, val at: Long, val pet: Pet?, val parked: List<Specie
     fun write() = Wire.write("seq" to seq, "at" to at, "pet" to pet?.let { Save.write(it) }, "parked" to parked.joinToString(","), "done" to done.entries.joinToString(",") { "${it.key}:${it.value}" }, "pick" to pickAt)
     /** False for a watch app from before 0.8.0, which does not say when its pal was picked. Its picks would be undone, so it is left out until it is updated. */
     val knows get() = pickAt >= 0
+    /** True for a watch where nobody has picked a pal yet. */
+    val fresh get() = pet == null && pickAt == 0L
     /** The watch's choice of animal, or null when no pal is out there. */
     val choice get() = pet?.takeIf { knows }?.let { Choice.of(it.species, pickAt) }
     companion object {

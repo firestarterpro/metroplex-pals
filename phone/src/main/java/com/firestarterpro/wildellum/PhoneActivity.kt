@@ -43,7 +43,8 @@ class PhoneStore(ctx: Context) {
     // One pal on every device: whether the player wants it, the code shared with the website, the newest choice anywhere, and this phone's own pal while it rests.
     /** True once the pop-up has been shown. It comes by itself only the first time. */
     var askedSync: Boolean get() = sp.getBoolean("askedSync", false); set(v) { if (!frozen) sp.edit().putBoolean("askedSync", v).apply() }
-    var synced: Boolean get() = sp.getBoolean("synced", false); set(v) { if (!frozen) sp.edit().putBoolean("synced", v).apply() }
+    /** On from the start, until the player stops it (owner, 2026-12-26). Made-up pals in demos keep to themselves. */
+    var synced: Boolean get() = sp.getBoolean("synced", !frozen); set(v) { if (!frozen) sp.edit().putBoolean("synced", v).apply() }
     var code: String? get() = sp.getString("code", null); set(v) { if (!frozen) sp.edit().putString("code", v).apply() }
     var webbed: Boolean get() = sp.getBoolean("webbed", false); set(v) { if (!frozen) sp.edit().putBoolean("webbed", v).apply() }
     var choice: Choice? get() = sp.getString("choice", null)?.split("|")?.let { Choice(it[0], it.getOrNull(1)?.toLongOrNull() ?: 0) }; set(v) { if (!frozen) sp.edit().putString("choice", v?.let { "${it.who}|${it.at}" }).apply() }

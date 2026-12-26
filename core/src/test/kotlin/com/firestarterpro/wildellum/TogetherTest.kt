@@ -81,6 +81,23 @@ class TogetherTest {
         assertNull(Site("http://127.0.0.1:1").swap("ABCDEFGHJKMN", null))
     }
 
+    /** Nobody is asked anything: the first report settles whose pal is shared. */
+    @Test fun `watch and phone agree by themselves on first meeting`() {
+        fun meet(watch: Watch, own: Pet?, choice: Choice? = null): Phone { val p = Phone(); p.herd.choice = choice; for (i in 1..3) { val r = Report.read(watch.report(i * 60_000L))!!; p.herd.hear(r.choice) || p.herd.lend(r, own, 0); p.box.hear(r)
+            p.herd.owed(r.pet?.species, r.pickAt)?.let { c -> if (p.box.waiting.isEmpty()) p.box.add(Do.SWAP, c.ask(own), i.toLong()) }; watch.hear(p.box.write(sync = true), i * 60_000L) }; return p }
+        val kid = eng.ready(Species.BAT, Look.KID, 0)
+        // both have one: the watch's, whether or not it was picked by an app that kept the time
+        val old = Watch(Species.LACY); assertEquals(Species.LACY, meet(old, kid).herd.choice!!.species); assertEquals(Species.LACY, old.barn.pet!!.species); assertTrue(old.barn.parked.isEmpty())
+        // a new watch gets the phone's, as old as it is there
+        val new = Watch(null); assertTrue(Report.read(new.report(0))!!.fresh); meet(new, kid); assertEquals(Species.BAT, new.barn.pet!!.species); assertEquals(Stage.KID, new.barn.pet!!.stage)
+        val picked = Watch(null); meet(picked, eng.ready(Species.SLIDER, Look.TEEN, 0), Choice.of(Species.SLIDER, 77)); assertEquals(Species.SLIDER, picked.barn.pet!!.species); assertEquals(Stage.TEEN, picked.barn.pet!!.stage)
+        // nobody has one: both wait for the player
+        val none = Watch(null); assertNull(meet(none, null).herd.choice); assertNull(none.barn.pet)
+        // put away for good on the watch: the player is choosing, so the phone's does not jump in
+        val gone = Watch(Species.LACY); gone.pick(Species.LACY, 5_000); gone.barn.pet = null; val r = Report.read(gone.report(0))!!; assertFalse(r.fresh); assertFalse(Herd().lend(r, kid, 9_000))
+        for (l in Look.entries) if (l != Look.OWN) assertEquals(l, Look.like(eng.ready(Species.BAT, l, 0)))
+    }
+
     /** A watch and a phone against a running copy of the website's sync service, taking turns with a real browser. Runs only when WILD_SITE and WILD_CODE are set. The browser joins with the code, waits for the bat, picks the slider, and waits for the mustang and the bobcat. */
     @Test fun `with the real website`() {
         val root = System.getenv("WILD_SITE"); val code = System.getenv("WILD_CODE"); assumeTrue(root != null && code != null)
