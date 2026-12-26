@@ -193,6 +193,15 @@ class Engine(val hourAt: (Long) -> Int) {
     }
     fun cure(p: Pet): Boolean { if (!p.sick) return false; p.sick = false; p.rough = 0; add(p, 10f, 5f, 15f); return true }
     fun play(p: Pet, score: Int) { add(p, -4f, (10 + score * 3).coerceAtMost(45).toFloat(), if (p.species.trait == Trait.TIRELESS) 0f else -5f); p.commute = (p.commute + score).coerceAtMost(100f) }
+    /** What a bonus is good for. It only ever adds, and it does not wake a pal that sleeps. */
+    fun boon(p: Pet, b: Bonus) {
+        if (p.stage == Stage.EGG) return
+        add(p, b.grub.toFloat(), b.hype.toFloat(), b.rest.toFloat())
+        if (b.tidy) { p.mess = 0; if (p.event == Event.MUD) { p.event = Event.NONE; p.eventUntil = 0 } }
+        if (b.hurry > 0) { p.commute = (p.commute + b.hurry).coerceAtMost(100f); if (p.event == Event.DELAY) { p.event = Event.NONE; p.eventUntil = 0 } }
+    }
+    /** The snacks a pal caught during a bonus. */
+    fun treats(p: Pet, n: Int) { if (p.stage != Stage.EGG && n > 0) add(p, grub = n.coerceAtMost(12).toFloat(), hype = n.coerceAtMost(15).toFloat()) }
     fun clockIn(p: Pet, now: Long) { p.asleep = false; p.clockInUntil = now + CLOCK_IN }
     fun arrive(p: Pet) { p.zone = p.zone.other; p.commute = 0f; p.event = Event.NONE; p.eventUntil = 0; add(p, hype = 12f, rest = -6f) }
     /** A workout is only ever a bonus too, and longer ones stop counting for more after an hour. */

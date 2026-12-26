@@ -1,9 +1,9 @@
 package com.firestarterpro.wildellum
 
 /** Everything one device can ask another to do for a pal. Messages and saves use these names, so rename nothing. */
-enum class Do { FEED, CLEAN, SLEEP, WAKE, FOCUS, MANNERS, CURE, PET, WARM, SWAP, HAT, LOOK, RIDE, PLAY, FRESH, BACK }
+enum class Do { FEED, CLEAN, SLEEP, WAKE, FOCUS, MANNERS, CURE, PET, WARM, SWAP, HAT, LOOK, RIDE, PLAY, FRESH, BACK, BONUS }
 
-/** One request. FOCUS (ON, OFF) and RIDE (the zone's name) say what is wanted, so one that arrives late never does the opposite. HAT, LOOK, FOCUS and RIDE also name the pal they are for (`METRO:BOBCAT`), because another one may be out by then: clothes reach a pal that waits, and the other two are turned down. SWAP says when it was chosen, because the newest choice wins (see [Choice]). PLAY is the score of a game the pal played on the phone. FRESH (`KID:LACY`) starts that pal over and BACK (`:LACY`) brings out the life it had before. The rest are for whoever is out. The `id` is made once, so hearing the same request twice still counts once. `at` is epoch minutes. */
+/** One request. FOCUS (ON, OFF) and RIDE (the zone's name) say what is wanted, so one that arrives late never does the opposite. HAT, LOOK, FOCUS and RIDE also name the pal they are for (`METRO:BOBCAT`), because another one may be out by then: clothes reach a pal that waits, and the other two are turned down. SWAP says when it was chosen, because the newest choice wins (see [Choice]). PLAY is the score of a game the pal played on the phone. FRESH (`KID:LACY`) starts that pal over and BACK (`:LACY`) brings out the life it had before. BONUS names the power-up to set off (see [Bonus]). The rest are for whoever is out. The `id` is made once, so hearing the same request twice still counts once. `at` is epoch minutes. */
 data class Ask(val id: String, val act: Do, val arg: String = "", val at: Long)
 
 /** What came of it. Anything but DONE changed nothing. */
@@ -16,6 +16,8 @@ data class Slot(val kind: Species, val stage: Stage, val path: Path, val past: I
 class Barn(var pet: Pet? = null, val parked: MutableMap<Species, Pet> = LinkedHashMap(), var legacy: String = "", val done: MutableMap<String, Pair<Long, Answer>> = LinkedHashMap()) {
     /** When the pal that is out was chosen, in milliseconds. Zero for one from before this was kept. */
     var pickAt = 0L
+    /** The bonus that was last set off here by hand and when, as `NAME:milliseconds`, so the other device can join in. Never saved. */
+    var show = ""
     /** Every pal is a save slot. These are the lives its slot had before it was started over, the newest last. Nothing ever removes one except bringing it back out. */
     val past = HashMap<Species, MutableList<Pet>>()
     fun lives(k: Species) = past[k]?.size ?: 0
@@ -67,6 +69,7 @@ class Care(private val eng: Engine) {
             Do.PET -> { p.asleep = false; eng.dap(p); Answer.DONE }
             Do.RIDE -> { if (what == p.zone.name) return Answer.DONE; p.asleep = false; p.clockInUntil = 0; eng.arrive(p); Answer.DONE }
             Do.PLAY -> { eng.play(p, what.toIntOrNull()?.coerceIn(0, 100) ?: return Answer.UNKNOWN); Answer.DONE }
+            Do.BONUS -> { eng.boon(p, Bonus.named(what) ?: return Answer.UNKNOWN); Answer.DONE }
             else -> Answer.UNKNOWN
         }
     }

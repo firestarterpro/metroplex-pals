@@ -278,7 +278,7 @@ object Phone {
         val v = screen; val s = v?.store ?: Store(c); if (due && !now || s.frozen || !s.paired) return
         val a = c.applicationContext; val t = SystemClock.elapsedRealtime(); val wait = if (now || toldAt == 0L) 0 else toldAt + GAP - t
         if (wait > 0) { due = true; main.postDelayed({ due = false; report(a) }, wait); return }
-        toldAt = t; sent = air(a).publish(Paths.REPORT, Report.of(if (v != null) s.barn(v.pet) else s.barn(), s.nextSeq(), System.currentTimeMillis() / 60_000).write())
+        toldAt = t; sent = air(a).publish(Paths.REPORT, Report.of(if (v != null) s.barn(v.pet).also { it.show = v.shown } else s.barn(), s.nextSeq(), System.currentTimeMillis() / 60_000).write())
     }
 
     /** Sends the wrist's side of a game. It never holds a heart rate. */

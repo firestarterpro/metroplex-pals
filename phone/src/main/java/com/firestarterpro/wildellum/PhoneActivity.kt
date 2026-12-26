@@ -99,7 +99,7 @@ class PhoneActivity : Activity(), SensorEventListener {
     /** Something was chosen or heard elsewhere. */
     fun changed() { if (all.behind) view.say(Pocket(store.lang).update); view.invalidate() }
     /** The watch has spoken. What it answered is only felt while this screen is in front. */
-    fun heard(r: Report, got: List<Pair<Ask, Answer>>) { view.guest(r); if (view.running) for ((a, what) in got) view.answered(a, what) }
+    fun heard(r: Report, got: List<Pair<Ask, Answer>>) { view.guest(r); view.echo(r); if (view.running) for ((a, what) in got) view.answered(a, what) }
     private fun hear(path: String, text: String) {
         when (path) {
             Paths.REPORT -> all.hear(text)

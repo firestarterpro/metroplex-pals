@@ -7,6 +7,7 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 ![The twelve pals on the watch: a turtle in sunglasses, a neon bat, a rearing mustang, a leaping jackalope and more](docs/img/pals.png)
 
 - **Twelve pals**, each with its own voice, trick, favorite foods and talent. Each one is its own save slot: swap between them any time, and the ones you leave wait for you and never go hungry. Starting one over keeps its old life in the slot, so you can bring it back.
+- **29 power-ups, all open.** Turn your armadillo into a pinball, ride a train around the edge of the watch or fire your pal out of a slingshot. Every pal has one of its own, and any pal can use any of them at any time. They only ever help.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
 - **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
@@ -61,6 +62,7 @@ Everything is open from the start for now, and every game can be played sitting 
 | --- | --- |
 | Save Slots | Which pal is out, one slot for each of the twelve. A new one can hatch from an egg as usual, or start as a baby, kid, teen or adult |
 | Play | Any of the seven games. The pal's own game comes first |
+| Power-ups | Any of the 29, as often as you like. The pal's own comes first |
 | Style | Age and look, hats, scenery (watch only), time of day, weather. Dressing up never changes a pal's real age or how it grows |
 | Work out | A workout together. Your pulse and your steps set the speed, and steps fill the boost bar. Taps and the crown fill it too, so it works at a desk. Swipe right to finish. It keeps counting while the screen is off |
 | Settings | Season alerts, workout spotting and the step bonus (all three watch only), vibration, sound and language. Anything that needs a permission asks when you turn it on |
@@ -69,12 +71,15 @@ Everything is open from the start for now, and every game can be played sitting 
 
 Workouts and steps are only ever a bonus. Your pal does just as well if you play sitting down, and nothing here is health advice.
 
+![Every power-up: a pinball armadillo, a bat's sonar disco, a giant jackalope, a hat tower and more](docs/img/bonuses.png)
+
 ## Controls
 
 | Do this | To |
 | --- | --- |
 | Turn the crown or swipe up | Open the menu |
 | Tap | Pet it, or choose in a menu |
+| Tap the pal three times, fast | Set off its own power-up |
 | Hold | Clock In: a 25-minute focus session that moves the commute halfway |
 | Swipe across | Clean up, or move through choices |
 | Tilt, crown, drag or tap | Play the mini-games |
