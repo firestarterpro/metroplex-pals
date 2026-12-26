@@ -110,3 +110,9 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 - **Talent:** it buries snacks. Once it is hungry it digs one up every hour, which slows its hunger but never fills it.
 - **On the website** it keeps the look it has there. Only the choice is shared, as with every pal.
 - **Order matters:** the website's service must know the fox before an app offers it, and an app from before 0.9.0 ignores a fox and keeps its own pal.
+
+### The jackalope, also in 0.9.0
+**Why:** the owner wanted a twelfth pal so the list is even, and chose the jackalope over an opossum, an otter and a javelina. It is the only made-up animal, straight from a Texas postcard.
+
+- **Talent:** luck. Mud and train delays never happen to it.
+- **Its antlers grow with it:** nubs, one fork, then the full rack. `tools/pal_art.py` draws the small ones, because the pictures only show a grown one.

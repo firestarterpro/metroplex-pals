@@ -3,14 +3,15 @@ package com.firestarterpro.wildellum
 import kotlin.random.Random
 
 /** One thing each animal is naturally good at. The rules for each are in [Engine]. */
-enum class Trait { DIGGER, TOUGH, DUSK, FAST, BASKER, TIRELESS, HEATPROOF, WATCHDOG, SONGBIRD, PROWLER, CACHER }
+enum class Trait { DIGGER, TOUGH, DUSK, FAST, BASKER, TIRELESS, HEATPROOF, WATCHDOG, SONGBIRD, PROWLER, CACHER, LUCKY }
 
 /** Saves use these names and retired pets use their order, so only ever add new ones at the end. */
 enum class Species(val trait: Trait, val ranchLove: Food, val metroLove: Food, val wont: Food? = null) {
     ARMADILLO(Trait.DIGGER, Food.KOLACHE, Food.CORNER_SNACK), LONGHORN(Trait.TOUGH, Food.SWEET_TEA, Food.RAMEN, wont = Food.BRISKET), BAT(Trait.DUSK, Food.SWEET_TEA, Food.COFFEE),
     ROADRUNNER(Trait.FAST, Food.BREAKFAST_TACO, Food.COFFEE), SLIDER(Trait.BASKER, Food.KOLACHE, Food.RAMEN), MUSTANG(Trait.TIRELESS, Food.SWEET_TEA, Food.CORNER_SNACK),
     LIZARD(Trait.HEATPROOF, Food.BREAKFAST_TACO, Food.TRUCK_TACO), LACY(Trait.WATCHDOG, Food.BRISKET, Food.TRUCK_TACO), BUNTING(Trait.SONGBIRD, Food.KOLACHE, Food.CORNER_SNACK),
-    BOBCAT(Trait.PROWLER, Food.BRISKET, Food.RAMEN), FOX(Trait.CACHER, Food.KOLACHE, Food.TRUCK_TACO);
+    BOBCAT(Trait.PROWLER, Food.BRISKET, Food.RAMEN), FOX(Trait.CACHER, Food.KOLACHE, Food.TRUCK_TACO),
+    JACKALOPE(Trait.LUCKY, Food.BREAKFAST_TACO, Food.CORNER_SNACK);
     fun loves(f: Food) = f == ranchLove || f == metroLove
 }
 enum class Zone { RANCH, METRO; val other get() = if (this == RANCH) METRO else RANCH }
@@ -132,7 +133,7 @@ class Engine(val hourAt: (Long) -> Int) {
         if (!sleeping && p.event == Event.NONE && t % 60 < STEP) {
             val r = Random(p.seed * 17L + t / 60)
             if (r.nextInt(100) < 34) {
-                p.event = Event.entries.filter { it.zone == p.zone }.random(r); p.eventUntil = t + 90; news += News.EVENT
+                p.event = Event.entries.filter { it.zone == p.zone && !(trait == Trait.LUCKY && (it == Event.MUD || it == Event.DELAY)) }.random(r); p.eventUntil = t + 90; news += News.EVENT
                 when (p.event) {
                     Event.MUD -> if (p.mess < 3) p.mess++
                     Event.CREEK -> add(p, hype = 10f)

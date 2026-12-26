@@ -53,7 +53,7 @@ elif [ "$SET" = dash ]; then
   show 09-after "species=BAT;stage=ADULT;path=HYBRID;$Z" 20 9.5 -1 workout "--ei bpm 118 --ef pace 11 --ei md 805"
   show 10-longhorn "species=LONGHORN;stage=ADULT;path=RANCH_HAND" 18.6 5 -1 workout "--ei bpm 140"
 else
-  for g in ARMADILLO LONGHORN BAT ROADRUNNER SLIDER MUSTANG LIZARD LACY BUNTING BOBCAT FOX; do z=RANCH; case $g in ROADRUNNER|LACY|LONGHORN) z=METRO;; esac; h=11; [ $g = BAT ] && h=20
+  for g in ARMADILLO LONGHORN BAT ROADRUNNER SLIDER MUSTANG LIZARD LACY BUNTING BOBCAT FOX JACKALOPE; do z=RANCH; case $g in ROADRUNNER|LACY|LONGHORN) z=METRO;; esac; h=11; [ $g = BAT ] && h=20
     show "$g" "species=$g;stage=TEEN;zone=$z" $h 3.4 -1 game; done
 fi
 timeout 100 $A -s "$S" shell "$C"; rm -f "$O"/*.png; $A -s "$S" exec-out "cd $D && tar cf - *.png" | tar xf - -C "$O"

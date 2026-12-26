@@ -39,6 +39,10 @@ class EngineTest {
     @Test fun `the roadrunner commutes faster`() = assertTrue(day(Species.ROADRUNNER, minutes = 120).commute > day(Species.MUSTANG, minutes = 120).commute * 1.3f)
     @Test fun `the slider stays rested in daylight`() { val a = (1..20).sumOf { s -> day(Species.SLIDER) { it.seed = s }.rest.toDouble() }; val b = (1..20).sumOf { s -> day(Species.MUSTANG) { it.seed = s }.rest.toDouble() }; assertTrue(a > b + 100) }
     @Test fun `the armadillo digs up snacks`() = assertTrue(day(Species.ARMADILLO).grub > day(Species.MUSTANG).grub)
+    @Test fun `mud and late trains miss the jackalope`() {
+        fun seen(k: Species): Set<Event> { val all = HashSet<Event>(); for (s in 1..60) for (z in Zone.entries) { val p = hatched(noon - 240, k); p.seed = s; p.zone = z; for (m in 0..480 step 30) { e.tick(p, noon - 240 + m); all += p.event } }; return all }
+        val other = seen(Species.MUSTANG); assertTrue(Event.MUD in other && Event.DELAY in other); assertEquals(other - Event.MUD - Event.DELAY, seen(Species.JACKALOPE))
+    }
     @Test fun `the fox digs up a snack once it is hungry`() {
         fun left(k: Species, had: Float, minutes: Int): Float { val p = day(k, minutes = minutes) { it.grub = had }; return p.grub }
         assertTrue(left(Species.FOX, 50f, 240) > left(Species.MUSTANG, 50f, 240) + 15f)

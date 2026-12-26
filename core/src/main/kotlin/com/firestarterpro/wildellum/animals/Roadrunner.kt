@@ -17,6 +17,8 @@ object Roadrunner : Animal(Species.ROADRUNNER, Say("Roadrunner", "Roadrunner", "
     override val wheel = 9.5f
     override val leg = 0x5C6E8C
 
+    /** Naps sitting up. Curled in its tail it looked like a fox. */
+    override fun Brush.doze(q: Pose) = show(this@Roadrunner, q, "rest", sag = sin(q.t * 1.3f) > .2f)
     /** Runs on the spot, then skids. */
     override fun Brush.trick(q: Pose) { val skid = q.trick < .45f; show(this@Roadrunner, q, if (skid) "trick" else if (beat(q.t) % 2 == 0) "fast" else "walk1"); dust(q, if (skid) 14f else -8f, 0f, rgb(0xD9C49A), 26f, 6) }
     override fun Brush.act(q: Pose) = show(this@Roadrunner, q, if (sin(q.t * 7f) > -.2f) "act" else "stand", sag = sin(q.t * 14f) > 0)

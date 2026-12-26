@@ -24,17 +24,59 @@ PALS = {
  "lacy": ("blue_lacy_dog", 7.6, [50, 49, 51, 48, 50, 50], [(31.9, 32, 4.3, 4.3)], None, dict(fast=(25.3, 44.4), act=(28.6, 34.3), rest=(42.5, 28)), (33.5, 22.4, 6.5), dict(trick=0, rest=(42.5, 21.6), asleep=(38, 46)), dict(stand=(37, 40, 6), act=(34.5, 42, 6), rest=(43.5, 37.5, 6.5))),
  "bunting": ("painted_bunting", 8.4, [46, 46, 44, 45, 48, 50], [(35.6, 32, 3.4, 3.4)], (204, 36, 52), dict(fast=(23, 49.5), act=(38.6, 29.2), trick=(33.6, 32), rest=(40, 38.6)), (37.5, 24, 7), dict(asleep=(36, 42)), {}),
  "bobcat": ("bobcat", 7.4, [52, 50, 50, 50, 50, 50], [(35.8, 34.3, 4, 4)], (222, 152, 80), dict(fast=(25, 44.3), act=(33.8, 44.7), rest=(39.5, 28.5)), (36.5, 25.5, 6.5), dict(trick=(33.5, 36), asleep=(37, 41.5)), dict(stand=(40.5, 45.3, 6.5), rest=(41.5, 37.5, 6.5))),
+ "jackalope": ("jackalope", 7.2, [50, 48, 47, 50, 47, 48], [(35, 35.3, 3.3, 3.5)], (152, 152, 152), dict(fast=(23.5, 46), act=(45.7, 23.3), trick=(31.7, 21.8), rest=(39, 34)), (37, 29.3, 6), dict(asleep=(32, 47)), dict(stand=(38, 43.5, 6.5), act=(48.5, 32, 6), rest=(41, 41.5, 6.5))),
  "fox": ("fox", 7.2, [47, 44, 46, 46, 50, 50], [(31, 33.7, 4.2, 4)], (200, 66, 48), dict(fast=(21, 43.5), act=(28.8, 43.8), trick=(25.7, 45), rest=(40, 28.5)), (32, 24.5, 6.5), dict(trick=(23.5, 35.5), asleep=(37, 43)), dict(stand=(35, 43.5, 6.5), rest=(42, 38.5, 6.5))),
 }
 # Young longhorns get short horns. Everything left of L and right of R above these rows is horn, and shrinks towards the head: L, its row, R, its row, root row.
 HORNS = {"stand": (31, 27, 47, 28.6, 25), "walk1": (29.6, 28, 45.4, 29.6, 26), "walk2": (29.6, 28, 44.6, 29.4, 26), "fast": (22, 37, 35.4, 40, 36), "rest": (34, 25.6, 50.5, 27.4, 24)}
 GROWN = {"BABY": .34, "KID": .52, "TEEN": .76}
+# Young jackalopes get small antlers. The poses that share one head are moved copies of the first. For each head: the far ear behind the antlers, the top of the head,
+# the two roots, which way the antlers point, and what to clear before drawing them again. All in the source picture's own pixels.
+ANTLERS = {
+ "stand": dict(ear=[(202, 280), (194, 240), (195, 200), (205, 168), (222, 152), (238, 153), (247, 168), (246, 205), (240, 245), (234, 280)], brow=[(152, 288), (166, 279), (205, 274), (236, 276)], roots=[(181, 276), (213, 279)], up=(0, -1),
+               clear=[(110, 130), (250, 130), (258, 160), (250, 200), (243, 240), (236, 276), (166, 276), (150, 285), (110, 268)]),
+ "fast": dict(ear=[(142, 352), (168, 326), (212, 302), (250, 290), (280, 291), (283, 311), (260, 324), (215, 332), (176, 348)], brow=[(98, 358), (128, 350), (155, 348), (178, 344)], roots=[(127, 350), (149, 358)], up=(.7, -.72),
+              clear=[(70, 240), (300, 240), (292, 314), (268, 318), (215, 328), (178, 340), (150, 350), (104, 350), (88, 340)]),
+ "trick": dict(ear=[(200, 184), (222, 142), (252, 106), (285, 89), (314, 91), (320, 110), (302, 134), (264, 150), (232, 176)], brow=[(152, 192), (170, 181), (205, 177), (236, 176)], roots=[(187, 178), (212, 186)], up=(.55, -.83),
+               clear=[(120, 50), (330, 50), (326, 128), (304, 137), (262, 148), (234, 172), (210, 180), (172, 180), (140, 184)]),
+ "asleep": dict(ear=[(206, 414), (216, 386), (242, 365), (286, 350), (318, 350), (316, 366), (290, 386), (256, 401), (228, 414)], brow=[(158, 422), (176, 412), (205, 404), (216, 386)], roots=[(192, 408), (216, 424)], up=(.72, -.7), clear=None),
+}
 # Speed lines Meta drew behind the bat; the game draws its own.
 WIPE = {("bat", "fast"): [[(24, 28), (36.6, 28), (36.6, 38), (31, 36.6), (24, 34)], [(11, 45), (31.5, 45.5), (31.5, 62), (11, 62)]]}
 
 def load(f):
     a = np.asarray(Image.open(f).convert("RGBA")).astype(int).copy(); r, g, b = a[..., 0], a[..., 1], a[..., 2]
     a[..., 3] = (a[..., 3] > 128) & ~((np.minimum(r, b) - g > 95) & (abs(r - b) < 70) & (np.minimum(r, b) > 150)); return a    # leftover magenta is background
+def gold(a):
+    """The antlers, but not the amber eyes: the biggest golden patches above the eye line."""
+    r, g, b = a[..., 0], a[..., 1], a[..., 2]; m = (a[..., 3] > 0) & (r - b > 45) & (r >= g) & (g - b > 18) & (g < r * .82) & (r < 236)
+    ys = np.where(a[..., 3] > 0)[0]; m[int(ys.min() + (137 if np.ptp(ys) > 380 else 105)):] = False; return m
+def grow(m, n):
+    for _ in range(n): q = np.pad(m, 1); m = q[1:-1, 1:-1] | q[:-2, 1:-1] | q[2:, 1:-1] | q[1:-1, :-2] | q[1:-1, 2:]
+    return m
+def antlers(a, q, age, b, dx, dy):
+    """The same picture with the antlers of a baby (two nubs), a kid (one fork) or a teen (nearly full size). b is how many source pixels become one game pixel."""
+    t = ANTLERS[q if q in ANTLERS else "stand"]; at = lambda pts: [(x + dx, y + dy) for x, y in pts]; m = gold(a); grey = (152, 152, 152); far = (112, 109, 126); ink = INK
+    tooth = grow(m, 7) & (a[..., 3] > 0) & (m | (a[..., :3].sum(-1) < 150)); old = a.copy(); a = a.copy()
+    im = Image.new("L", a.shape[1::-1]); d = ImageDraw.Draw(im); area = np.zeros(m.shape, bool)
+    if t["clear"]: d.polygon(at(t["clear"]), fill=1); area = np.asarray(im) > 0; a[area] = 0
+    left = grow(m, 6) & ~area
+    if t["clear"] is None:                                                                              # asleep: the antlers lie over the back
+        ys, xs = np.where(left); out_ = xs < 206 + dx; a[ys[out_], xs[out_]] = 0; a[ys[~out_], xs[~out_]] = (*grey, 255)
+    else: a[left & (a[..., 3] > 0)] = (*grey, 255)
+    im = Image.fromarray(a.astype(np.uint8), "RGBA"); d = ImageDraw.Draw(im); ear = at(t["ear"]); wide = int(round(b * 1.05))
+    d.polygon(ear, fill=(*far, 255)); mid = len(ear) // 2; d.polygon(ear[mid - 2:mid + 2], fill=(46, 46, 68, 255)); d.line(ear, fill=(*ink, 255), width=wide, joint="curve")
+    d.line(at(t["brow"]), fill=(*ink, 255), width=wide, joint="curve")
+    if age == "TEEN":
+        g = .8; rx, ry = np.mean(at(t["roots"]), 0) + (0, 8); yy, xx = np.mgrid[0:a.shape[0], 0:a.shape[1]]; sx = np.round(rx + (xx - rx) / g).astype(int); sy = np.round(ry + (yy - ry) / g).astype(int)
+        ok = (sx >= 0) & (sx < a.shape[1]) & (sy >= 0) & (sy < a.shape[0]); pick = np.zeros(m.shape, bool); pick[ok] = tooth[sy[ok], sx[ok]]; a = np.asarray(im).astype(int).copy(); a[pick] = old[sy[pick], sx[pick]]; return a
+    roots = np.array(at(t["roots"]), float); roots = roots.mean(0) + (roots - roots.mean(0)) * (1.35 if age == "BABY" else 1.25); ux, uy = t["up"]; tall = (2.6 if age == "BABY" else 5.6) * b
+    lean = lambda n: (ux * np.cos(n) - uy * np.sin(n), ux * np.sin(n) + uy * np.cos(n))
+    for wide, colors in ((3.3 * b, (ink, ink)), ((1.7 if age == "BABY" else 1.2) * b, ((146, 90, 26), (206, 146, 44)))):
+        for (x, y), c, turn in zip(roots, colors, (-.5, .12) if age == "KID" else (0, 0)):
+            line = lambda *v: d.line(v, fill=(*c, 255), width=int(round(wide))); o = 0 if c != ink else b * .9; vx, vy = lean(turn); line(x - vx * 3, y - vy * 3, x + vx * (tall + o), y + vy * (tall + o))
+            if age == "KID": k = tall * .45; fx, fy = x + vx * k, y + vy * k; wx, wy = lean(turn - 1.15); line(fx, fy, fx + wx * (2.2 * b + o), fy + wy * (2.2 * b + o))
+    return np.asarray(im).astype(int)
 def palette(frames, n=30):
     px = np.concatenate([a[a[..., 3] > 0][:, :3][::37] for a in frames]).astype(np.uint8)
     im = Image.fromarray(px.reshape(1, -1, 3)).quantize(n, method=Image.MEDIANCUT, kmeans=4); used = max(im.getdata()) + 1
@@ -70,6 +112,9 @@ def follow(a, b, x, y, unit):
 
 def make(name, src):
     folder, unit, feet, eyes, lid, heads, hat, hats, collars = PALS[name]; frames = [load(f) for f in sorted((src / folder).glob("*.png"))]; assert len(frames) == 8, name
+    if name == "jackalope":                                                                            # its pictures have a thin purple fringe
+        for a in frames: a[..., 3] &= ~((np.minimum(a[..., 0], a[..., 2]) - a[..., 1] > 40) & (abs(a[..., 0] - a[..., 2]) < 40) & (np.minimum(a[..., 0], a[..., 2]) > 60) & grow(a[..., 3] == 0, 4))
+        spot = [np.where(gold(a)) for a in frames]; shift = [(x.min() - spot[0][1].min(), y.min() - spot[0][0].min()) for y, x in spot]
     p = palette(frames); idx = [index(a, p) for a in frames]; ink = int(p.sum(1).argmin()); p[ink] = INK
     org = []                                                                                           # source position of each cell's corner
     for i in idx: ys, xs = np.where(i >= 0); w = int((xs.max() - xs.min()) / unit) + 3; org.append((xs.min() - unit - (100 - w) // 2 * unit, ys.max() + 1 - 67 * unit))
@@ -86,6 +131,7 @@ def make(name, src):
         b = unit / k; W = int(130 * k); H = int(80 * k)
         for n, q in enumerate(POSES):
             i = idx[n]; ox, oy = org[n]
+            if name == "jackalope" and age != "ADULT": i = index(antlers(frames[n], q, age, b, *((0, 0) if q in ("fast", "trick", "asleep") else shift[n])), p)
             for poly in WIPE.get((name, q), []):
                 m = Image.new("1", i.shape[::-1]); ImageDraw.Draw(m).polygon([(ox + x * unit, oy + y * unit) for x, y in poly], fill=1); i = np.where(np.asarray(m), -1, i)
             if name == "longhorn" and age in GROWN and q in HORNS:

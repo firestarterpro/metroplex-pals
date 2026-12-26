@@ -102,7 +102,7 @@ abstract class Animal(val species: Species, val name: Say, val knack: Say, val r
 }
 
 object Animals {
-    val all = listOf(Armadillo, Longhorn, Bat, Roadrunner, Slider, Mustang, Lizard, Lacy, Bunting, Bobcat, Fox)
+    val all = listOf(Armadillo, Longhorn, Bat, Roadrunner, Slider, Mustang, Lizard, Lacy, Bunting, Bobcat, Fox, Jackalope)
     private val by = all.associateBy { it.species }
     fun of(k: Species) = by.getValue(k)
 }
