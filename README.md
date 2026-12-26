@@ -1,12 +1,12 @@
 # Wild Ellum
 
-A free pixel pet for Wear OS watches and Android phones. Eleven Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
+A free pixel pet for Wear OS watches and Android phones. Twelve Texas animals live a double life between the ranch and the Dallas metro, and you drive the train between them with the crown.
 
 Then the jungle grew up through the city overnight. The trains still run, and there are 89 real rainforest animals to meet between the bus stops.
 
 ![Ten screens from the watch: choosing a pal, a running roadrunner, a turtle in sunglasses, a neon bobcat and more](docs/img/pals.png)
 
-- **Eleven pals**, each with its own voice, trick, favorite foods and talent. Swap between them any time; the ones you leave wait for you and never go hungry.
+- **Twelve pals**, each with its own voice, trick, favorite foods and talent. Swap between them any time; the ones you leave wait for you and never go hungry.
 - **They grow up differently.** Time at the ranch makes a Country / Ranch Hand pal, time in the city makes them City / Streetwise, and a mix makes a Dual-Life / Metroplex Hybrid.
 - **Plain English by default**, with optional **Texas** dialect and **Español** in Settings.
 - **Play it your way.** Start from an egg or bring in a pal at any age. Dress it in any of 17 hats, play any game with any pal, and pick the time of day and the weather.
@@ -32,6 +32,7 @@ Then the jungle grew up through the city overnight. The trains still run, and th
 | Painted Bunting | Sings itself happy | Repeat the tune | sings |
 | Bobcat | Feeds itself at night | Tap what peeks out, but not the skunk | pounces |
 | Red fox | Digs up a buried snack when it gets hungry | Tap what peeks out, but not the skunk | dives nose first |
+| Jackalope | Trouble misses it: no mud, no train delays | Run and jump | makes one huge leap |
 
 ![The ten mini-games on the watch](docs/img/games.png)
 

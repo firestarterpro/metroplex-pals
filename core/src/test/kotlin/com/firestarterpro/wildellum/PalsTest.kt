@@ -21,6 +21,14 @@ class PalsTest {
         for (sp in Species.entries) { val look = Album.of(Animals.of(sp)); val tall = ages.map { look.shot(it, "stand").h }; assertEquals("$sp", tall.sorted().distinct(), tall) }
     }
 
+    /** Tall poses, leaps and hops must stay inside the canvas. */
+    @Test fun noPalLosesItsHead() {
+        val c = Critters()
+        for (sp in Species.entries) for (g in ages) for (i in 0..40) { val t = i * .05f; val k = 1 - i / 41f
+            for ((what, q) in listOf("trick" to Pose(t, stage = g, trick = k), "act" to Pose(t, stage = g, act = k), "run" to Pose(t, stage = g, run = true), "gallop" to Pose(t, stage = g, run = true, gallop = true), "glad" to Pose(t, Mood.HAPPY, g))) {
+                val o = c.draw(sp, q); assertTrue("$sp $g $what is cut off at $k", (0 until o.w).all { o.a[it] == 0 }) } }
+    }
+
     /** Neon coats change colors, never the shape. */
     @Test fun aNeonCoatKeepsTheShape() {
         for (sp in Species.entries) { val s = Album.of(Animals.of(sp)).shot(Stage.ADULT, "stand"); for (k in 0..3) for (y in 0 until s.h) for (x in 0 until s.w) assertEquals("$sp dye $k at $x,$y", s.at(x, y, 0) == 0, s.at(x, y, k) == 0) }
