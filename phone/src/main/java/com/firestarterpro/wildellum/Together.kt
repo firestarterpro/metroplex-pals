@@ -35,7 +35,9 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     /** True while the watch's pal is the one everybody shares. This phone's own pals rest then, and nothing happens to them. */
     val linked get() = store.synced && report != null
     /** When the website last answered, by the clock since the phone started. */
-    private var webAt = 0L; val web get() = webAt > 0 || store.webbed
+    private var webAt = 0L
+    /** True once a browser has joined in, as far as this phone can tell: it was opened from here, it sent the code, or a pal was picked there. */
+    val web get() = store.webbed
     private val now get() = System.currentTimeMillis() / 60_000
 
     init { settle() }
@@ -75,7 +77,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
 
     /** The player said yes. `k` is the pal that comes along, or null when there is none yet. `code` came from the website. */
     fun join(k: Species?, code: String? = null) {
-        if (code != null) { if (code != store.code) { store.webbed = false; webAt = 0 }; store.code = code } else if (store.code == null && site) store.code = Code.make(SecureRandom().asKotlinRandom())
+        if (code != null) { if (code != store.code) webAt = 0; store.webbed = true; store.code = code } else if (store.code == null && site) store.code = Code.make(SecureRandom().asKotlinRandom())
         store.synced = true; if (k != null) { store.choice = herd.choose(k, System.currentTimeMillis()) }; settle(); if (!owe()) publish(); tell(); screen?.changed()
     }
     /** Back to a pal on each device. The website forgets the code when nobody has used it for a while. */
@@ -86,7 +88,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     fun tell(done: () -> Unit = {}) {
         val code = store.code; if (!store.synced || code == null || !site || store.frozen) { done(); return }; val mine = herd.choice
         pool.execute { val a = Site(BuildConfig.SITE).swap(code, mine); main.post {
-            if (a != null && store.code == code) { webAt = SystemClock.elapsedRealtime(); if (herd.hear(a.choice)) { store.choice = herd.choice; owe() }; screen?.changed() }
+            if (a != null && store.code == code) { webAt = SystemClock.elapsedRealtime(); if (herd.hear(a.choice)) { store.choice = herd.choice; store.webbed = true; owe() }; screen?.changed() }
             done() } }
     }
     /** The same, unless the website was asked in the last minute. */
