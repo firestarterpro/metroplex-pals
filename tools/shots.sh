@@ -1,5 +1,5 @@
 #!/bin/bash
-# Screenshots of the demo app (debug build, installed beside the real one). Usage: tools/shots.sh <watch serial> <home|games|choices|dash|along>
+# Screenshots of the demo app (debug build, installed beside the real one). Usage: tools/shots.sh <watch serial> <home|games|choices|dash|along|bonus>
 # Sends no taps or swipes: the app opens each screen itself. A picture is only taken while the demo app is in front.
 A=/c/Android/Sdk/platform-tools/adb.exe; S="$1"; SET="${2:-home}"; O="preview/watch-$SET"; mkdir -p "$O"; P=com.firestarterpro.wildellum; D=/data/local/tmp/pals-$SET
 export MSYS_NO_PATHCONV=1; G="grub=80;hype=70;rest=60;commute=45"; C="mkdir -p $D; rm -f $D/*.png; input keyevent KEYCODE_WAKEUP; "
@@ -37,6 +37,9 @@ elif [ "$SET" = choices ]; then
   show 18-menu "$A1" 10 0.8 -1 menu "--ei pick 3"
   show 19-stats "$A1;workouts=3;workoutMin=71" 10 0.8 -1 stats
   show 20-night-light "$A1" 12 0.8 -1 none "--es light NIGHT"
+elif [ "$SET" = bonus ]; then
+  show menu "species=LACY;stage=ADULT" 10 0.8 -1 bonuses
+  for i in 0 2 4 7 10 11 13 14 19 21 22 24 25 26 28; do show "$(printf %02d $i)" "species=FOX;stage=ADULT" 13 2 -1 bonus "--ei pick $i"; done
 elif [ "$SET" = along ]; then # What the watch shows while a game is open on the phone. Nothing has to be sent.
   for i in 0 12 30 47 66 80; do show "woods-$i" "species=LACY;stage=ADULT;path=RANCH_HAND" 20 2.5 -1 along "--ei pick $i"; done
   show trail "species=LONGHORN;stage=ADULT;path=RANCH_HAND" 20 2.5 -1 alongtrail

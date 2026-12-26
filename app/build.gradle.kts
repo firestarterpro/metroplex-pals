@@ -13,8 +13,8 @@ android {
         applicationId = "com.firestarterpro.wildellum"
         minSdk = 30
         targetSdk = 36
-        versionCode = 13
-        versionName = "0.10.0"
+        versionCode = 14
+        versionName = "0.11.0"
     }
     if (signing.isNotEmpty()) signingConfigs { create("share") { storeFile = file(signing.getProperty("storeFile")); storePassword = signing.getProperty("password"); keyAlias = "pals"; keyPassword = signing.getProperty("password") } }
     // The test build installs beside the real app, so trying things out never touches a real pet.

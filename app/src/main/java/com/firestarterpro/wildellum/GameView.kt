@@ -75,7 +75,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     private val now get() = System.currentTimeMillis() / 60_000
     private val clock: Float get() = demoHour ?: Calendar.getInstance().let { it.get(Calendar.HOUR_OF_DAY) + it.get(Calendar.MINUTE) / 60f }
     /** The hour the scenery shows, which the player can hold still. Pals sleep by the real clock. */
-    private val hour: Float get() = light.hour ?: clock
+    private val hour: Float get() = (light.hour ?: clock).let { (game as? Stunt)?.hour(it) ?: it }
     private val night get() = clock >= 22 || clock < 6
     /** Today as month * 100 + day. */
     private val today: Int get() = demoDay ?: Calendar.getInstance().let { (it.get(Calendar.MONTH) + 1) * 100 + it.get(Calendar.DAY_OF_MONTH) }
@@ -96,7 +96,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         if (!last) line(c, p.skip, .91f, .054f, 0xFFB8C0D8.toInt(), .3f)
     }
     fun resume() { running = true; if (tour < 0 && !store.toured && !store.frozen && !host.phone) startTour(); kept = pet?.let { store.lives(it.species).size } ?: 0; missed += store.takeNews(); tickAt = 0; lastFrame = 0; shared = null; visitor = ""; visitAt = ms + 12_000; requestFocus(); rejoin(); invalidate() }
-    fun pause() { running = false; swept(); if (mode == Mode.GAME || mode == Mode.ALONG) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) }; store.keepNews(missed); missed.clear() }
+    fun pause() { running = false; swept(); if (game is Stunt) endStunt(); if (mode == Mode.GAME || mode == Mode.ALONG) go(Mode.HOME); if (sweatFrom > 0) store.sweat(sweatFrom, now); pet?.let { store.save(it) }; store.keepNews(missed); missed.clear() }
     /** Says once that a new season has begun, when nothing else is being said. */
     private fun greet() {
         if (store.frozen || mode != Mode.HOME || ms < saidUntil) return
@@ -116,7 +116,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     fun back(): Boolean = if (tour >= 0) { endTour(); true } else when (mode) {
         Mode.MENU -> { up?.invoke() ?: go(Mode.HOME); true }
         Mode.WORKOUT -> { endWorkout(); true }
-        Mode.GAME, Mode.STATS, Mode.RIDE -> { go(Mode.HOME); true }
+        Mode.GAME, Mode.STATS, Mode.RIDE -> { if (game is Stunt) endStunt() else go(Mode.HOME); true }
         Mode.ALONG -> { quitGame = sense?.game ?: 0; leaveAlong(); true }
         Mode.PICK -> when {
             ask == Pick.START && over -> { openMenu(12); openSettings(); true }
@@ -146,7 +146,9 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             Item(Icons.paw, words.swap(), true, "icon_paw_print") { chooser(Pick.PAL, p.species.ordinal) },
             Item(Icons.gear, words.style(), true, "acc_explorer_hat") { openStyle() },
             Item(Icons.stats, words.stats(), true, "icon_bar_chart") { go(Mode.STATS) },
-            Item(Icons.gear, words.settings(), true, "icon_settings_gear") { openSettings() }), start, null, ::openMenu)
+            Item(Icons.gear, words.settings(), true, "icon_settings_gear") { openSettings() },
+            // Last, so one click back from the first is enough to get here.
+            Item(Icons.play, words.bonuses(), true, "icon_nye_party_popper") { openBonuses() }), start, null, ::openMenu)
     }
     private fun foodRes(f: Food) = when (f) {
         Food.BREAKFAST_TACO -> "icon_taco"; Food.KOLACHE -> "icon_berry_pie"; Food.BRISKET -> "icon_food_bbq_brisket"; Food.SWEET_TEA -> "icon_food_sweet_tea"
@@ -165,6 +167,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val p = pet ?: return; val own = Animals.of(p.species).game
         open((listOf(own) + (Games.entries - own)).map { g -> Item(Icons.play, words.game(g), res = gameRes(g), note = store.best(g).let { if (it > 0) words.best(it) else "" }) { startGame(g) } }, start, toRoot, ::openGames)
     }
+    /** Every power-up, always open. The pal's own comes first. */
+    private fun openBonuses(start: Int = 0) { val p = pet ?: return; open(Bonus.list(p.species).map { b -> Item(Icons.play, words.of(b.title), res = b.res, note = b.own?.let { if (it == p.species) words.ownBonus() else words.slotOf(it) } ?: "") { setOff(b) } }, start, toRoot, ::openBonuses) }
     /** How the pal and its world look. None of this changes how it grows. The first three are in the order of [Pick]. */
     private fun openStyle(start: Int = 0) {
         val p = pet ?: return; val sky = eng.sky
@@ -206,7 +210,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     /** Debug builds only: opens a screen without touching the watch, so screenshots never send taps to a lock screen. */
     fun demoOpen(s: String, pick: Int = 0) {
         keepScreenOn = true; val p = pet
-        when (s) { "game" -> startGame(); "ride" -> startRide(); "swap" -> chooser(Pick.PAL, (p?.species?.ordinal ?: 0) + 1); "menu" -> openMenu(pick); "games" -> { openMenu(1); openGames(pick) }; "style" -> { openMenu(10); openStyle(pick) }; "look" -> chooser(Pick.LOOK, pick); "hats" -> chooser(Pick.HAT, pick); "scenery" -> chooser(Pick.SCENE, pick); "start" -> { askFor = p?.species ?: Species.LACY; chooser(Pick.START, pick) }; "workout" -> startWorkout()
+        when (s) { "game" -> startGame(); "ride" -> startRide(); "swap" -> chooser(Pick.PAL, (p?.species?.ordinal ?: 0) + 1); "menu" -> openMenu(pick); "games" -> { openMenu(1); openGames(pick) }; "bonus" -> play(Bonus.entries[pick.mod(Bonus.entries.size)]); "bonuses" -> { openMenu(13); openBonuses(pick) }; "style" -> { openMenu(10); openStyle(pick) }; "look" -> chooser(Pick.LOOK, pick); "hats" -> chooser(Pick.HAT, pick); "scenery" -> chooser(Pick.SCENE, pick); "start" -> { askFor = p?.species ?: Species.LACY; chooser(Pick.START, pick) }; "workout" -> startWorkout()
              "food" -> { openMenu(); openFood() }; "settings" -> { openMenu(); openSettings(pick) }; "sync" -> startTour(cards.size - 1); "tour" -> startTour(pick); "stats" -> go(Mode.STATS); "along", "alongtrail" -> demoAlong(s == "alongtrail", pick); "tap" -> tapPet(); "brisket" -> eat(Food.BRISKET); "love" -> p?.let { eat(it.species.ranchLove) } }
         keepScreenOn = true
     }
@@ -241,6 +245,12 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val p = pet ?: return; p.asleep = false; awake(); moves.clear(); moves.held = false; playing = g ?: Animals.of(p.species).game
         game = MiniGame.of(p, pick = playing).also { it.fit = hatOf(p); it.hat = hatPx(it.fit) }; go(Mode.GAME); say(words.gameHint(playing), 2200)
     }
+    /** The bonus last set off by hand here, for the phone to join in with. See [Barn.show]. */
+    var shown = ""; private set
+    /** Sets off a power-up. It never wakes a pal that sleeps. */
+    private fun setOff(b: Bonus) { val p = pet ?: return; if (p.stage == Stage.EGG) return; eng.boon(p, b); store.save(p); play(b); if (!store.frozen) { shown = "$b:${System.currentTimeMillis()}"; if (store.paired) Phone.report(host, true) } }
+    private fun play(b: Bonus, far: Boolean = false) { val p = pet ?: return; if (p.stage == Stage.EGG) return; swept(); moves.clear(); moves.held = false; val fit = hatOf(p); game = Stunt(b, p, far = far, hats = ::hatPx).also { it.fit = fit; it.hat = hatPx(fit) }; go(Mode.GAME); say(words.of(b.how), 2200); host.buzz(Buzz.PARTY); host.sing(Sfx.newBest) }
+    private fun endStunt() { val g = game; game = null; go(Mode.HOME); crownRest = ms + 1500; px = 56f; val p = pet ?: return; if (g != null) eng.treats(p, g.score); store.save(p); partyUntil = ms + 1200 }
     private fun startRide() { driven = 0f; roll = 0f; clack = 0; pet?.let { it.asleep = false; it.clockInUntil = 0 }; awake(); go(Mode.RIDE); say(words.rideHint(), 2600) }
 
     // ---- working out together ----
@@ -317,7 +327,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         for ((a, what) in got.drop(got.indexOfLast { it.first.act in listOf(Do.SWAP, Do.FRESH, Do.BACK) }.coerceAtLeast(0))) show(p, a, what)
     }
     private fun show(p: Pet, a: Ask, what: Answer) {
-        val done = what == Answer.DONE; if (a.act != Do.SLEEP) awake()
+        val done = what == Answer.DONE; if (a.act != Do.SLEEP && a.act != Do.BONUS) awake()
         when (a.act) {
             Do.FEED -> Food.entries.find { it.name == a.arg }?.let { fed(p, it, what) }
             Do.CLEAN -> if (done) { sweepAt = ms; partyUntil = ms + 1600; host.buzz(Buzz.SWEEP); host.sfx("sfx_clean", Sfx.clean) } else say(words.tidy())
@@ -333,6 +343,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             Do.FRESH, Do.BACK -> { say(if (a.act == Do.BACK) words.broughtBack() else words.started(), 3000); host.buzz(Buzz.HEART); if (p.stage != Stage.EGG) host.sing(Animals.of(p.species).voice) }
             Do.RIDE -> arrived(p)
             Do.PLAY -> { partyUntil = ms + 1200; host.buzz(Buzz.HEART) }
+            // One that travelled for long still did its good, but the moment to show it is over.
+            Do.BONUS -> Bonus.named(a.arg)?.let { if (done && now - a.at <= 1) { go(Mode.HOME); play(it, far = true) } }
         }
     }
     /** The pal as the phone last heard of it, or null when it has not since the app came to the front. */
@@ -526,8 +538,10 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
     }
     /** A pal that has just come out starts from the middle, with nothing left over from the one before. */
     private fun fresh() { px = 56f; goal = 56f; trickAt = 0; chewUntil = 0; sweepAt = 0; missed.clear(); actAt = ms + 5000 }
+    private var combo = 0; private var comboAt = 0L
     private fun tapPet() {
-        val p = pet ?: return; val need = eng.need(p, now); val wasAsleep = sleeping(p); awake(); p.asleep = false
+        val p = pet ?: return; combo = if (ms - comboAt < 420) combo + 1 else 1; comboAt = ms; if (combo >= 3) { combo = 0; setOff(Bonus.of(p.species)); return } // The cheat code: three quick taps.
+        val need = eng.need(p, now); val wasAsleep = sleeping(p); awake(); p.asleep = false
         if (wasAsleep) { host.buzz(Buzz.SOFT); return }
         if (ms - trickAt > 900) { eng.dap(p); petted(p) }
         if (need != Need.NONE) say(words.need(need, p.zone))
@@ -634,7 +648,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         val w = eng.weather(p, now)
         // These three events have scenery of their own, and the games move over the drawn scene. A season kept for good stays put.
         val own = p.event == Event.CREEK || p.event == Event.FOOD_TRUCK || p.event == Event.FAIR; val season = scenery.season(today, hour, p.zone)
-        val bgName = when { mode == Mode.GAME || own && scenery.show != Show.ALWAYS -> ""; season != null -> season.art; else -> homeArt(p.zone) }
+        val bgName = when { mode == Mode.GAME && game !is Stunt || own && scenery.show != Show.ALWAYS -> ""; season != null -> season.art; else -> homeArt(p.zone) }
         val pxBg = if (bgName.isNotEmpty()) bgPixels(bgName) else null
         if (pxBg != null) {
             when (w) {
@@ -728,7 +742,8 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
         g.buzzes.lastOrNull()?.let { host.buzz(it) }; g.sounds.lastOrNull()?.let { host.sing(it) }; g.buzzes.clear(); g.sounds.clear()
         scene(p, t); g.draw(o, critters, t)
         Scenes.ring(o, p.grub / 100, p.hype / 100, p.rest / 100, (1 - g.time / g.length).coerceIn(0f, 1f), p.zone, 0f)
-        if (g.over) {
+        if (g.over && g is Stunt) endStunt()
+        else if (g.over) {
             eng.play(p, g.score); store.save(p); val best = store.recordBest(playing, g.score)
             game = null; px = 56f; go(Mode.HOME); crownRest = m + 1500; partyUntil = m + (if (best) 2600 else 1800); awake()
             say(if (best) words.newBest(g.score) else words.score(g.score), 3200); host.buzz(Buzz.PARTY)
@@ -791,7 +806,7 @@ class GameView(private val host: MainActivity, val store: Store) : View(host) {
             }
             mode == Mode.GAME -> {
                 val g = game
-                if (ms < saidUntil) line(c, said, .24f, .064f, box = true, wide = .7f) else line(c, "${g?.score ?: 0}", .2f, .11f, Scenes.RAIL)
+                if (ms < saidUntil) line(c, said, .24f, .064f, box = true, wide = .7f) else if (g !is Stunt) line(c, "${g?.score ?: 0}", .2f, .11f, Scenes.RAIL)
                 if (g != null && g.warmup > 0f) line(c, if (g.warmup > .22f) words.ready() else words.go(), .52f, .095f, if (g.warmup > .22f) Color.WHITE else Scenes.RAIL, box = true)
                 g?.pops?.forEach { pop ->
                     text.textSize = height * .065f; val px2 = pop.x / n * width; val py2 = pop.y / n * height

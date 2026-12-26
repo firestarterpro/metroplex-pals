@@ -21,12 +21,14 @@ class Moves { var tilt = 0f; var crown = 0f; var drag: Float? = null; var held =
 class Pop(val text: String, val x: Float, var y: Float, var life: Float, val good: Boolean)
 
 /** A short game on the 114 x 114 grid, drawn over the pet's current home. No Android here, so the PC can play it in tests. */
-abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
+abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float, ready: Float = .65f) {
     var score = 0; private set
     var time = 0f; private set
-    var warmup = .65f; private set
+    var warmup = ready; private set
     protected var hurt = 0f
     val over get() = time >= length
+    /** Ends it before its time is up. */
+    protected fun end() { time = length }
     /** Touch, sound and floating popups to play now. The screen empties buzzes/sounds every frame. */
     val buzzes = ArrayList<Buzz>(); val sounds = ArrayList<List<Note>>(); val pops = ArrayList<Pop>()
     protected val metro = p.zone == Zone.METRO

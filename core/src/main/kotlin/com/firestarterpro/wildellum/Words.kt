@@ -24,6 +24,7 @@ class Words(val lang: Lang, val phone: Boolean = false) {
     fun hypeBar() = s("Hype", "Fun", "Ánimo")
     fun restBar() = s("Rest", "Rest", "Descanso")
     fun stats() = s("How ya doin'", "Status", "Estado")
+    fun bonuses() = s("Power-ups", "Power-ups", "Superpoderes"); fun ownBonus() = s("Its very own", "Its very own", "El suyo"); fun slotOf(k: Species) = "${slot(k).substringBefore('/')} · ${species(k)}"
     fun settings() = s("Fixin's", "Settings", "Ajustes")
     fun zone(z: Zone) = if (z == Zone.RANCH) s("Ranch", "Ranch", "Rancho") else s("Metro", "Metro", "Metro")
     fun hollers(on: Boolean) = s("Hollers", "Alerts", "Avisos") + if (on) " ✓" else " –"

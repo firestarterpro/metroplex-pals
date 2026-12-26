@@ -117,3 +117,11 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 
 - **Talent:** luck. Mud and train delays never happen to it.
 - **Its antlers grow with it:** nubs, one fork, then the full rack. `tools/pal_art.py` draws the small ones, because the pictures only show a grown one.
+
+## Version 0.11.0: power-ups
+- 29 bonuses in `Bonus.kt`, all open. The first twelve are one for each pal, in slot order. `Stunt.kt` plays them, and both apps host it like a small game, over the pal's own scenery.
+- Set one off from Power-ups in the menu, or with three quick taps on the pal for its own. On the phone, a flick up on the pal is the catapult.
+- They can only add. `Engine.boon` gives the good at the start and `Engine.treats` counts the snacks at the end. No best scores are kept, and nothing has to be earned.
+- Leaving early is always fine, and a sleeping pal stays asleep.
+- **Two devices:** the phone asks with `Do.BONUS`, and the watch says what it just set off with `show` in the report. The one that did not start it plays the other half (`far`). Only the watch changes a shared pal. A message that arrives late still does its good but is not shown.
+- Add new bonuses at the end of the list. Their names travel between devices.
