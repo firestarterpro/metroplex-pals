@@ -42,7 +42,7 @@ abstract class MiniGame(val p: Pet, val rnd: Random, val length: Float) {
     /** `x` and `y` are where it happened. `chime` is off when the game plays its own sound for it. */
     protected fun win(x: Float, y: Float, n: Int = 1, chime: Boolean = true) { score += n; buzzes += Buzz.TICK; if (chime) sounds += Sfx.win; pops += Pop("+$n", x, y, .65f, true) }
     protected fun lose(x: Float, y: Float, n: Int = 2) { val lost = minOf(n, score); score -= lost; hurt = .6f; buzzes += Buzz.THUD; sounds += Sfx.lose; if (lost > 0) pops += Pop("-$lost", x, y, .7f, false) }
-    protected fun pose(t: Float, run: Boolean = false, look: Int = 0, mood: Mood = Mood.OK, trick: Float = 0f) = Pose(t, if (hurt > 0) Mood.SAD else mood, stage, p.seenPath, run = run, lookY = look, zone = p.zone, trick = trick, hat = hat, fit = fit)
+    protected fun pose(t: Float, run: Boolean = false, look: Int = 0, mood: Mood = Mood.OK, trick: Float = 0f, gallop: Boolean = false) = Pose(t, if (hurt > 0) Mood.SAD else mood, stage, p.seenPath, run = run, lookY = look, zone = p.zone, trick = trick, hat = hat, fit = fit, gallop = gallop)
     protected fun flash(o: Px) { if (hurt > 0 && (hurt * 12).toInt() % 2 == 0) o.shade(rgb(0xE0483E), .22f) }
 
     protected abstract fun step(dt: Float, m: Moves)
@@ -127,7 +127,7 @@ class Run(p: Pet, rnd: Random) : MiniGame(p, rnd, 24f) {
         for (s in things) { val b = sin(t * 5 + s.x * .02f) * 2
             when (s.kind) { 0 -> { val q = if (metro) Props.cone else Props.cactus; o.blit(q, s.x.toInt() - 6, feet + 2 - q.h) }; 1 -> { val q = if (metro) Props.scooter else Props.weed; o.blit(q, s.x.toInt() - 6, feet - 10 - if (metro) 0 else abs(b * 2).toInt()) }
                 else -> o.blit(if (metro) Icons.food[Food.TRUCK_TACO]!! else Icons.food[Food.BREAKFAST_TACO]!!, s.x.toInt() - 6, (feet - s.h - 12 + b).toInt()) } }
-        c.put(o, p.species, pose(t, y <= 0f, trick = 0f), at, (feet - y).toInt(), shadow = feet); flash(o)
+        c.put(o, p.species, pose(t, y <= 0f, gallop = true), at, (feet - y).toInt(), shadow = feet); flash(o)
     }
     override fun bot(m: Moves) { if (y <= 0f && things.any { !it.done && it.kind != 2 && it.x - at in 10f..(speed * .34f + 4) }) m.taps += 57f to 57f }
 }

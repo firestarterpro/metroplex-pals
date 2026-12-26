@@ -7,8 +7,9 @@ Started 2026-12-25 from the owner's "Metroplex Dual-Life: Ranch and Metro" brief
 ## Approaches
 | Way | Trade-off |
 | --- | --- |
-| **Own app, plain Kotlin, art drawn in code (chosen)** | Small, runs on 32-bit and 64-bit watches, every part of a pal can move. New animals need drawing code |
-| Sprite pictures | Easier to draw by hand, but every pose, age and outfit needs its own picture |
+| **Own app, plain Kotlin (chosen)** | Small, runs on 32-bit and 64-bit watches |
+| **Pals as pictures (chosen 2026-12-26)** | The owner likes Meta AI's art better than the pals drawn in code. A tool makes every age and face from eight poses, and hats, collars, wheels and dust are still drawn on top |
+| Pals drawn in code (until 0.8.0) | Every part could move on its own, but new animals needed drawing code |
 | Watch face | Seen more often, but too limited for play |
 
 ## How it fits together
@@ -19,6 +20,7 @@ Everything in `core/` is plain Kotlin with no Android code, so it is tested and 
 | `Pet.kt` | The rules: hunger, growth, events, talents and saving |
 | `Animal.kt`, `animals/` | One file per animal, plus the sound maker |
 | `Critters.kt`, `Px.kt` | Drawing tools, lighting, outlines, hats and headphones |
+| `Sprites.kt`, `resources/pals/` | The pals' pictures, made by `tools/pal_art.py` |
 | `Games.kt` | Seven mini-games |
 | `Choices.kt` | Everything a player can set: looks, hats, seasons, scenery, light |
 | `Workout.kt` | The heartbeat, the cartoon speed and boosts made from pulse and steps, and noticing a brisk walk |

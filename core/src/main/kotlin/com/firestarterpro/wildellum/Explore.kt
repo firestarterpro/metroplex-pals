@@ -128,7 +128,7 @@ class Explore(val place: Place, val pal: Species, val book: Book, w: Int, h: Int
             if (b.act == Act.FRIEND) Scenes.heart(o, a, top - wave(3f) * 4) else if (b.act == Act.WARN) { o.rect(a.toInt() - 1, top - 5, 3, 6, rgb(0xFF9A3C)); o.rect(a.toInt() - 1, top + 2, 3, 2, rgb(0xFF9A3C)) }
             else if (b.shown && !b.known && far(b) < 150) eye(o, a.toInt(), top, b)
             if (scent > 0 && !b.known) for (i in 0..2) { val k = (time * .7f + i / 3f) % 1f; o.ell(a + sin(time * 3 + i * 2) * 5, y - 6 - k * 26, 1.6f, 1.6f, mix(rgb(0x9DE8A0), WHITE, k)) } }
-        val a = Animals.of(pal); val q = Pose(time, if (shove > 0) Mood.SAD else if (abs(go) < 3) Mood.FOCUS else Mood.OK, Stage.KID, Path.HYBRID, run = abs(go) > 4, zone = Zone.RANCH, act = if (called > 1.4f) .5f else 0f)
+        val a = Animals.of(pal); val q = Pose(time, if (shove > 0) Mood.SAD else Mood.OK, Stage.KID, Path.HYBRID, run = abs(go) > 4, zone = Zone.RANCH, act = if (called > 1.4f) .5f else 0f)
         c.put(o, pal, q, sx(x), g + 2 - hop.toInt(), left && a.sideways, shadow = g + 2)
         beasts.find { it.wet && abs(it.den - x) < span(it) }?.let { if (hop <= 0f) for (i in -1..1) o.ell(sx(x) + i * 9, g + 3f + i * i, 5f, 1.2f, rgb(0x9FD8EE)) }
         for (v in covers) bush(o, sx(v), g + 4, d)

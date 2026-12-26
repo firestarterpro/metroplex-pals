@@ -72,8 +72,31 @@ abstract class Animal(val species: Species, val name: Say, val knack: Say, val r
     open val wheels = floatArrayOf(-10f, 8f)
     open val wheel = 8f
     open val leg = 0x9A6236
-    /** Draws one frame. `lively` is false while it sleeps. */
-    abstract fun Brush.draw(q: Pose, lively: Boolean)
+    /** Other colors for the same pictures, such as a neon coat for the hybrid path. 0 is its own. `dye` turns one color into its color in that set. */
+    open fun dyeOf(q: Pose) = 0
+    open fun dye(c: Int, kind: Int) = c
+
+    /** Draws one frame. `lively` is false while it sleeps. Pictures are named in tools/pal_art.py; override the parts below to give an animal its own moves. */
+    open fun Brush.draw(q: Pose, lively: Boolean) = when {
+        !lively -> doze(q)
+        q.whirl -> zoom(q)
+        q.trick > 0f -> trick(q)
+        q.run -> step(q)
+        q.act > 0f -> act(q)
+        else -> idle(q)
+    }
+    open fun Brush.doze(q: Pose) = show(this@Animal, q, "asleep", sag = sin(q.t * 1.3f) > .2f)
+    open fun Brush.idle(q: Pose) {
+        val blink = (q.t % 3.7f) < .14f || (q.t % 9.1f) in .3f..<.42f
+        val name = when { q.mood == Mood.HAPPY -> "glad"; q.mood == Mood.SAD -> "sad"; q.mood == Mood.FOCUS -> "rest"; blink -> "blink"; else -> "stand" }
+        show(this@Animal, q, name, sag = if (q.chew) (q.t * 6).toInt() % 2 == 0 else sin(q.t * 2.1f) > .35f)
+    }
+    /** Four pictures to a stride, at the speed the game's bounce was made for. */
+    protected fun beat(t: Float, n: Int = 4) = (t * 14f / (2 * PI.toFloat()) * n).toInt() % n
+    open fun Brush.step(q: Pose) = show(this@Animal, q, when (beat(q.t)) { 0 -> "walk1"; 2 -> "walk2"; else -> if (q.gallop) "fast" else "stand" })
+    open fun Brush.zoom(q: Pose) = show(this@Animal, q, if (q.boost) "fast" else if (q.mood == Mood.HAPPY) "glad" else "stand")
+    open fun Brush.trick(q: Pose) = show(this@Animal, q, "trick")
+    open fun Brush.act(q: Pose) = show(this@Animal, q, "act", sag = sin(q.t * 3f) > .3f)
 
     fun grown(p: Path) = when (p) { Path.STREETWISE -> metro; Path.HYBRID -> hybrid; else -> ranch }
 }
