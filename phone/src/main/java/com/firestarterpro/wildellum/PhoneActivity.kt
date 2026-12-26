@@ -48,6 +48,9 @@ class PhoneStore(ctx: Context) {
     /** On from the start, until the player stops it (owner, 2026-12-26). Made-up pals in demos keep to themselves. */
     var synced: Boolean get() = sp.getBoolean("synced", !frozen); set(v) { if (!frozen) sp.edit().putBoolean("synced", v).apply() }
     var code: String? get() = sp.getString("code", null); set(v) { if (!frozen) sp.edit().putString("code", v).apply() }
+    /** What this phone last said its slots hold, and what the website said about its own. */
+    var told: String get() = sp.getString("told", "") ?: ""; set(v) { if (!frozen) sp.edit().putString("told", v).apply() }
+    var forests: String get() = sp.getString("forests", "") ?: ""; set(v) { if (!frozen) sp.edit().putString("forests", v).apply() }
     var webbed: Boolean get() = sp.getBoolean("webbed", false); set(v) { if (!frozen) sp.edit().putBoolean("webbed", v).apply() }
     var choice: Choice? get() = sp.getString("choice", null)?.split("|")?.let { Choice(it[0], it.getOrNull(1)?.toLongOrNull() ?: 0) }; set(v) { if (!frozen) sp.edit().putString("choice", v?.let { "${it.who}|${it.at}" }).apply() }
     var resting: Species? get() = Species.entries.find { it.name == sp.getString("resting", null) }; set(v) { if (!frozen) sp.edit().putString("resting", v?.name).apply() }
@@ -90,14 +93,18 @@ class PhoneActivity : Activity(), SensorEventListener {
     // ---- the watch ----
     /** False until the watch's latest word has been looked for, so a request it already answered is never called late. */
     var caughtUp = false; private set
-    override fun onResume() { super.onResume(); caughtUp = false; air.listen(::hear); air.read(Paths.REPORT, { caughtUp = true }) { hear(Paths.REPORT, it) }; all.tell(); reach(); view.resume(); motion(view.playing) }
-    override fun onPause() { super.onPause(); main.removeCallbacks(again); view.pause(); test?.stop(); air.deaf(); sensors.unregisterListener(this); store.save() }
+    override fun onResume() { super.onResume(); caughtUp = false; air.listen(::hear); air.read(Paths.REPORT, { caughtUp = true }) { hear(Paths.REPORT, it) }; reach(); web.run(); view.resume(); motion(view.playing) }
+    override fun onPause() { super.onPause(); main.removeCallbacks(again); main.removeCallbacks(web); view.pause(); test?.stop(); air.deaf(); sensors.unregisterListener(this); store.save() }
     private val again = Runnable { reach() }
+    /** Asks the website every ten seconds while this screen is in front, so a power-up set off there is still running when it gets here. */
+    private val web = object : Runnable { override fun run() { main.removeCallbacks(this); if (!view.playing) all.tell(); main.postDelayed(this, 10_000) } }
     /** Looks for the watch now, and again every so often: more often during a game, which stops talking to a watch that has gone. */
-    fun reach() { main.removeCallbacks(again); air.find { if (it && !view.playing) publish(); view.invalidate() }; if (!view.playing) all.tell(); main.postDelayed(again, if (view.playing) 5_000 else 20_000) }
+    fun reach() { main.removeCallbacks(again); air.find { if (it && !view.playing) publish(); view.invalidate() }; main.postDelayed(again, if (view.playing) 5_000 else 20_000) }
     fun publish() { all.publish() }
     /** Something was chosen or heard elsewhere. */
     fun changed() { if (all.behind) view.say(Pocket(store.lang).update); view.invalidate() }
+    /** Someone set off a power-up on the website. */
+    fun joined(b: Bonus) = view.join(b)
     /** The watch has spoken. What it answered is only felt while this screen is in front. */
     fun heard(r: Report, got: List<Pair<Ask, Answer>>) { view.guest(r); view.echo(r); if (view.running) for ((a, what) in got) view.answered(a, what) }
     private fun hear(path: String, text: String) {

@@ -25,7 +25,7 @@ class Together private constructor(c: Context, val store: PhoneStore) {
         val site = BuildConfig.SITE.isNotEmpty()
     }
     val air = Air(c); private val main = Handler(Looper.getMainLooper()); private val pool = Executors.newSingleThreadExecutor { Thread(it, "Website").apply { isDaemon = true } }
-    val herd = Herd(store.choice); private val care = Care(store.engine)
+    val herd = Herd(store.choice); val share = Share(store.told, store.forests); private val care = Care(store.engine)
     /** The open screen, which wants to know when something changes. */
     var screen: PhoneActivity? = null
     /** The watch's last word on its pal, kept so it can be shown while the watch is away. */
@@ -36,6 +36,8 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     val linked get() = store.synced && report?.let { it.knows && !it.fresh } == true
     /** When the website last answered, by the clock since the phone started. */
     private var webAt = 0L
+    /** True while there is something new that the website has not been told. */
+    private var unsent = false
     /** True once a browser has joined in, as far as this phone can tell: it was opened from here, it sent the code, or a pal was picked there. */
     val web get() = store.webbed
     private val now get() = System.currentTimeMillis() / 60_000
@@ -53,14 +55,19 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     fun hear(text: String) {
         val r = Report.read(text) ?: run { if (Wire.newer(text)) { behind = true; screen?.changed() }; return }
         behind = false; val got = store.outbox.hear(r) ?: return
-        report = r; store.report = text; val new = store.synced && learn(r); settle(); if (new) { store.choice = herd.choice; tell() }
+        report = r; store.report = text; val new = store.synced && learn(r); settle(); if (new) store.choice = herd.choice
+        val shown = store.synced && share.watch(r.show, System.currentTimeMillis()); if (new || shown) { unsent = true; tell() }
         screen?.heard(r, got); if (!owe() && got.isNotEmpty()) publish()
     }
 
     // ---- choosing ----
     /** The player picked a pal on this phone, for everyone. */
-    fun choose(k: Species, look: Look) { val c = herd.choose(k, System.currentTimeMillis()); store.choice = c; if (linked) ask(Do.SWAP, c.ask(look)) else { mine(c, look); owe() }; tell() }
+    fun choose(k: Species, look: Look) { val c = herd.choose(k, System.currentTimeMillis()); store.choice = c; unsent = true; if (linked) ask(Do.SWAP, c.ask(look)) else { mine(c, look); owe() }; tell() }
     private fun mine(c: Choice, look: Look) { care.apply(store.barn, Ask("me", Do.SWAP, c.ask(look), now), now); store.save(); screen?.changed() }
+    /** The player set off a power-up on this phone. The watch hears of it through the request, and this tells the website. */
+    fun show(b: Bonus) { if (!store.synced || store.frozen) return; share.set(b, System.currentTimeMillis()); unsent = true; tell() }
+    /** One was set off on the website. The shared pal gets its good once, wherever that pal is, and both screens join in if they are free. */
+    private fun join(b: Bonus) { if (linked) ask(Do.BONUS, b.name) else if (store.barn.pet != null) { care.apply(store.barn, Ask("web", Do.BONUS, b.name, now), now); store.save() }; screen?.joined(b) }
     /** Brings out the pal that was chosen last, wherever that was. True when the watch was asked. */
     private fun owe(): Boolean {
         if (!store.synced || store.frozen) return false
@@ -85,18 +92,20 @@ class Together private constructor(c: Context, val store: PhoneStore) {
     /** Makes the code that lets the website join. Nothing goes over the internet before this. */
     fun open() { if (!store.synced || store.code != null || !site || store.frozen) return; store.code = Code.make(SecureRandom().asKotlinRandom()); if (herd.choice == null) store.barn.pet?.let { store.choice = herd.choose(it.species, System.currentTimeMillis()) }; tell(); screen?.changed() }
     /** Back to a pal on each device. The website forgets the code when nobody has used it for a while. */
-    fun part() { store.synced = false; store.code = null; store.choice = null; herd.choice = null; store.webbed = false; webAt = 0; settle(); publish(); screen?.changed() }
+    fun part() { store.synced = false; store.code = null; store.choice = null; herd.choice = null; share.web = ""; store.forests = ""; store.webbed = false; webAt = 0; settle(); publish(); screen?.changed() }
 
     // ---- the website ----
     /** Tells the website what was chosen and hears what was chosen there. `done` always comes, on the main thread. */
     fun tell(done: () -> Unit = {}) {
-        val code = store.code; if (!store.synced || code == null || !site || store.frozen) { done(); return }; val mine = herd.choice
-        pool.execute { val a = Site(BuildConfig.SITE).swap(code, mine); main.post {
-            if (a != null && store.code == code) { webAt = SystemClock.elapsedRealtime(); if (herd.hear(a.choice)) { store.choice = herd.choice; store.webbed = true; owe() }; screen?.changed() }
+        val code = store.code; if (!store.synced || code == null || !site || store.frozen) { done(); return }; val mine = herd.choice; val ms = System.currentTimeMillis()
+        share.slots(if (linked) report?.slots.orEmpty() else store.barn.slots(), ms); val more = share.out(ms); unsent = false
+        pool.execute { val a = Site(BuildConfig.SITE).swap(code, mine, more); main.post {
+            if (a == null) unsent = true
+            if (a != null && store.code == code) { webAt = SystemClock.elapsedRealtime(); val b = share.hear(a, more); store.told = share.app; store.forests = share.web; if (herd.hear(a.choice)) { store.choice = herd.choice; store.webbed = true; owe() }; b?.let { join(it) }; screen?.changed() }
             done() } }
     }
-    /** The same, unless the website was asked in the last minute. */
-    fun look(done: () -> Unit = {}) { if (webAt > 0 && SystemClock.elapsedRealtime() - webAt < 60_000) done() else tell(done) }
+    /** The same, unless the website was asked in the last minute and there is nothing new to say. */
+    fun look(done: () -> Unit = {}) { if (!unsent && webAt > 0 && SystemClock.elapsedRealtime() - webAt < 60_000) done() else tell(done) }
     /** The website has been opened with this phone's code. */
     fun shown() { store.webbed = true }
 }

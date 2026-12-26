@@ -118,7 +118,9 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
     }
     // ---- power-ups ----
     /** Sets one off for the pal whose buttons these are. A shared pal does it on the watch and here at once. */
-    private fun setOff(b: Bonus) { sheet = Sheet.NONE; val p = pal; if (p != null && p.stage == Stage.EGG) { say(pocket.answer(Answer.EGG, words)); return }; val far = sel == Yard.Kind.GUEST; ask(Do.BONUS, b.name); if (far && p != null) play(b) }
+    private fun setOff(b: Bonus) { sheet = Sheet.NONE; val p = pal; if (p != null && p.stage == Stage.EGG) { say(pocket.answer(Answer.EGG, words)); return }; val far = sel == Yard.Kind.GUEST; ask(Do.BONUS, b.name); if (p != null) host.all.show(b); if (far && p != null) play(b) }
+    /** One that was set off on the website plays here too, unless the player is busy with something else. */
+    fun join(b: Bonus) { if (running && !playing && sheet == Sheet.NONE && tab == Tab.RANCH) { if (linked) sel = Yard.Kind.GUEST; if (pal?.stage != Stage.EGG) play(b, far = true) } }
     private fun play(b: Bonus, far: Boolean = false) { val p = pal ?: return; sheet = Sheet.NONE; tab = Tab.RANCH; moves.clear(); letGo(); newGame(); outing = Outing.NONE; val fit = hatOf(p); mini = Stunt(b, p, far = far, hats = ::hatPx).also { it.fit = fit; it.hat = hatPx(fit) }; keepScreenOn = true; host.motion(true); host.hands.buzz(Buzz.PARTY); host.hands.sing(Sfx.newBest); invalidate() }
     private var echoed = 0L
     /** The watch has just set one off: join in, if the pal is on screen and nothing else is going on. */
@@ -268,7 +270,10 @@ class PhoneView(private val host: PhoneActivity, private val store: PhoneStore) 
             kit.text("${i + 1}", x + 7, yy + 13, DIM, 10f)
             kit.text(words.species(k), x + tw / 2 - 1, yy + 55, DARK, 10f, 0, tw - 10); kit.text(words.knack(k), x + tw / 2 - 1, yy + 64, DIM, 6.8f, 0, tw - 10, false); kit.text(if (out || waits) words.stage(Pet(k, stage, path)) + " · " + (if (out) pocket.out else pocket.waits) else pocket.fresh, x + tw / 2 - 1, yy + 72.5f, if (out) 0xFF2F7A3A.toInt() else 0xFF8C3A26.toInt(), 7f, 0, tw - 10, false)
             kit.hit(x, yy, tw - 2, 78f) { if (sel == Yard.Kind.GUEST && guest == null && host.report == null) say(unmet) else if (out) { tab = Tab.RANCH } else if (waits) { bring(k, Look.OWN); tab = Tab.RANCH } else { askFor = k; over = false; sheet = Sheet.START; host.hands.buzz(Buzz.TICK) } } }
-        return y + (Species.entries.size + 1) / 2 * 80
+        y += (Species.entries.size + 1) / 2 * 80 + 6
+        // The website's slots hold forests, not pals, so they are listed and not mixed in.
+        val far = if (store.code != null) host.all.share.forests() else emptyMap(); if (far.isNotEmpty()) { kit.text(pocket.webSlots, 20f, y + 8, DARK, 10f); y += 14; for ((k, f) in far) y += kit.para("${words.species(k)}: ${pocket.forest(f)}", 20f, y, uw - 40, DIM, 7.8f) + 2; y += 6 }
+        return y
     }
     private fun cutPal(p: Px) = cut(p.a, p.w, p.h)
 

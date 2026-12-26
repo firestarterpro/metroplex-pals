@@ -81,6 +81,24 @@ class TogetherTest {
         assertNull(Site("http://127.0.0.1:1").swap("ABCDEFGHJKMN", null))
     }
 
+    @Test fun `the website hears of power-ups and slots, and junk in its answer does nothing`() {
+        val s = Share(); s.set(Bonus.PINBALL, 1000); s.slots(listOf(Slot(Species.FOX, Stage.ADULT, Path.NONE, 2), Slot(Species.BAT, Stage.EGG, Path.NONE, 0)), 1000)
+        assertEquals(listOf("show" to "PINBALL:1000", "app" to "1000;fox:adult:2,bat:egg:0"), s.out(1000)); val app = s.app; s.slots(listOf(Slot(Species.FOX, Stage.ADULT, Path.NONE, 2), Slot(Species.BAT, Stage.EGG, Path.NONE, 0)), 9000); assertEquals(app, s.app)
+        assertEquals("a power-up that is over is not sent", listOf("app"), s.out(1000 + Share.FRESH).map { it.first })
+        val a = Site.answer("""{"hero":"fox","at":5,"show":"SONAR:2000","web":"7;fox:6:170:2,bat:1:0:1,dragon:1:1:1","app":"$app","age":400}"""); assertEquals(Choice("fox", 5), a.choice)
+        assertEquals(Bonus.SONAR, s.hear(a, s.out(2000))); assertNull("only once", s.hear(a, s.out(2000))); assertEquals(mapOf(Species.FOX to Forest(6, 170, 2), Species.BAT to Forest(1, 0, 1)), s.forests())
+        for (junk in listOf("", "{}", """{"show":"<b>:1","age":1,"web":"x"}""", """{"show":"DRAGON:9000","age":1}""", """{"show":"MAGNET:9500"}""", """{"show":"MAGNET:9600","age":30000}""")) assertNull(junk, s.hear(Site.answer(junk), emptyList()))
+        assertNull(Site.answer("""{"show":"SONAR:2000","age":5}""").choice)
+    }
+    @Test fun `a phone whose clock runs ahead or behind still hears others, and never itself`() {
+        val s = Share(); s.set(Bonus.PRISM, 5_000_000); val sent = s.out(5_000_000); assertNull(s.hear(Site.Answered(null, "PRISM:1000", 0), sent)); assertEquals("PRISM:1000", s.show); assertEquals(Bonus.RIVER, s.hear(Site.Answered(null, "RIVER:2000", 0), s.out(5_000_100)))
+        val slow = Share(); slow.hear(Site.Answered(null, "RIVER:9000", 90_000), emptyList()); slow.set(Bonus.SONAR, 10); assertEquals(listOf("show" to "SONAR:9001"), slow.out(20))
+    }
+    @Test fun `the watch says its power-up in every report and it counts once`() {
+        val b = Barn(eng.ready(Species.BAT, Look.KID, 0)); b.show = "SONAR:100000"; val r = Report.read(Report.of(b, 1, 1).write())!!; val s = Share(); assertTrue(s.watch(r.show, 101_000)); assertFalse(s.watch(r.show, 102_000)); assertEquals("SONAR:101000", s.show)
+        assertFalse("an old one after a restart", Share().watch(r.show, 900_000)); assertFalse(s.watch(null, 5))
+    }
+
     /** Nobody is asked anything: the first report settles whose pal is shared. */
     @Test fun `watch and phone agree by themselves on first meeting`() {
         fun meet(watch: Watch, own: Pet?, choice: Choice? = null): Phone { val p = Phone(); p.herd.choice = choice; for (i in 1..3) { val r = Report.read(watch.report(i * 60_000L))!!; p.herd.hear(r.choice) || p.herd.lend(r, own, 0); p.box.hear(r)
