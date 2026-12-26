@@ -2,6 +2,8 @@ package com.firestarterpro.wildellum
 
 import kotlin.math.abs
 import kotlin.math.cos
+import kotlin.math.floor
+import kotlin.math.roundToInt
 import kotlin.math.sin
 
 val INK = rgb(0x1B1420)
@@ -15,10 +17,14 @@ class Pose(val t: Float, val mood: Mood = Mood.OK, val stage: Stage = Stage.ADUL
            /** The picture of a chosen hat and how it fits. It takes the place of the grown pal's own hat or headphones. */
            val hat: Px? = null, val fit: Hat = Hat.OWN,
            /** Cartoon speed: above 0 it stretches forward, below 0 it leans back. `spin` turns the wheels its legs blur into; under 0 there are none. */
-           val rush: Float = 0f, val spin: Float = -1f) {
+           val rush: Float = 0f, val spin: Float = -1f,
+           /** Flat out, for games where it really runs. */
+           val gallop: Boolean = false) {
     val whirl get() = spin >= 0
     /** True when each leg is drawn stepping by itself. */
     val steps get() = run && !whirl
+    /** At the top of a boost it stretches out flat, and the wheels are gone. */
+    val boost get() = whirl && rush > 1.15f
     val metro get() = zone == Zone.METRO
 }
 
@@ -30,9 +36,24 @@ class Brush {
     private val airy = ArrayList<() -> Unit>()
     /** Dust, sparkles and sound waves: drawn last, without the dark outline. */
     fun air(f: () -> Unit) { val r = rot; val x = ax; val y = ay; airy += { turn(r, x, y); f() } }
-    fun finish() { px.outline(INK); airy.forEach { it() }; airy.clear() }
+    /** The pal's picture. Everything else is drawn in front of it, with an outline of its own. */
+    private val base = Px(W, H)
+    fun finish() { px.outline(INK); for (i in px.a.indices) if (px.a[i] == 0) px.a[i] = base.a[i]; airy.forEach { it() }; airy.clear() }
+    /** Draws one of the pal's pictures, with its hat and collar. (dx, dy) moves it. `sag` lets the upper body sink one pixel, which is how it breathes, nods and chews. */
+    fun show(a: Animal, q: Pose, name: String, dx: Float = 0f, dy: Float = 0f, sag: Boolean = false, hat: Boolean = true) {
+        val shot = Album.of(a).shot(q.stage, name); val dye = a.dyeOf(q); val cut = if (sag) (-shot.h * .36f).toInt() else -10_000; base.clear()
+        fun at(u: Int, v: Int) = shot.at(u - shot.left, (if (v <= cut) v - 1 else v) - shot.top, dye)
+        if (rot == 0f && kx == 1f && ky == 1f && lean == 0f) {
+            val x = FX.toInt() + (dx * s).roundToInt(); val y = FY.toInt() + ((dy + oy) * s).roundToInt()
+            for (v in shot.top..0) for (u in shot.left until shot.left + shot.w) { val c = at(u, v); if (c != 0) base.p(x + u, y + v, c) }
+        } else for (j in 0 until H) { val b = ((j + .5f - FY) / s - oy) / ky; for (i in 0 until W) {
+            val m = ((i + .5f - FX) / s + b * lean) / kx; val u = ((m - ax) * co + (b - ay) * si + ax - dx) * s; val v = ((b - ay) * co - (m - ax) * si + ay - dy) * s; val c = at(floor(u).toInt(), floor(v).toInt()); if (c != 0) base.p(i, j, c) } }
+        val sink = if (sag) 1f else 0f
+        shot.collar?.let { collar(q, it.x / s + dx, (it.y + sink) / s + dy, it.w / 1.05f) }
+        if (hat) shot.hat?.let { wear(q, it.x / s + dx, (it.y + sink) / s + dy, it.w / 1.05f, side = a.sideways && a.species != Species.BAT) }
+    }
     private var kx = 1f; private var ky = 1f; private var lean = 0f
-    fun start(scale: Float, hop: Float, rush: Float = 0f) { px.clear(); airy.clear(); s = scale; oy = hop; kx = 1 + rush * if (rush > 0) .2f else .1f; ky = 1 - rush * if (rush > 0) .13f else -.02f; lean = rush * if (rush > 0) .2f else .42f; turn(0f, 0f, 0f) }
+    fun start(scale: Float, hop: Float, rush: Float = 0f) { px.clear(); base.clear(); airy.clear(); s = scale; oy = hop; kx = 1 + rush * if (rush > 0) .2f else .1f; ky = 1 - rush * if (rush > 0) .13f else -.02f; lean = rush * if (rush > 0) .2f else .42f; turn(0f, 0f, 0f) }
     /** Leans everything drawn after this around a point. Negative tips the nose up. */
     fun turn(a: Float, x: Float, y: Float) { rot = a; co = cos(a); si = sin(a); ax = x; ay = y }
     private fun X(x: Float, y: Float) = FX + (((x - ax) * co - (y - ay) * si + ax) * kx - ((x - ax) * si + (y - ay) * co + ay) * lean) * s
@@ -88,7 +109,7 @@ class Brush {
         }
         if (q.path == Path.STREETWISE) {
             val c = rgb(0xFF3D81)
-            if (side) { l(x - w * .75f, y + 6, x - w * .5f, y + .6f, c, 2f); l(x - w * .5f, y + .6f, x + w * .35f, y - .2f, c, 2.2f); e(x - w * .8f, y + 8, 2.7f, 3.8f, rgb(0x2B2B3A)); e(x - w * .8f, y + 8, 1.2f, 2f, rgb(0x35E0D0)); return }
+            if (side) { val r = x - w * .8f - 2.6f; l(r, y + 6, r + 1.4f, y + 1.2f, c, 2f); l(r + 1.4f, y + 1.2f, x + w * .2f, y - .2f, c, 2.2f); e(r, y + 8, 2.6f, 3.6f, rgb(0x2B2B3A)); e(r, y + 8, 1.2f, 2f, rgb(0x35E0D0)); return }
             l(x - w - 1, y + 7, x - w * .7f, y, c, 2f); l(x - w * .7f, y, x + w * .7f, y, c, 2f); l(x + w * .7f, y, x + w + 1, y + 7, c, 2f)
             for (d in listOf(-1f, 1f)) { e(x + d * (w + 1), y + 9, 2.4f, 4f, rgb(0x2B2B3A)); e(x + d * (w + 1), y + 9, 1f, 2f, rgb(0x35E0D0)) }
         }
@@ -122,7 +143,7 @@ class Brush {
     fun dust(q: Pose, x: Float, y: Float, c: Int, wide: Float = 22f, n: Int = 6) = air { for (i in 0 until n) { val k = (q.t * 1.9f + i / n.toFloat()) % 1f; e(x - k * wide, y - sin(k * 3.1f) * (6 + i % 3 * 3), 1.7f - k, 1.5f - k, c) } }
 }
 
-/** Draws any pet at any age. Every part is drawn again each frame, so ears, tails, eyes and feet move on their own. */
+/** Draws any pet at any age: a picture from [Album] for the pose it is in, then its hat, wheels, dust and music on top. */
 class Critters {
     private val b = Brush()
 
@@ -132,7 +153,7 @@ class Critters {
         b.start(scale, if (q.run) -abs(sin(q.t * 14f)) * 3f else if (q.mood == Mood.HAPPY || q.mood == Mood.WILD) -abs(sin(q.t * 8f)) * 5f else 0f, q.rush)
         val a = Animals.of(k)
         if (q.stage == Stage.EGG) egg(a, q) else with(a) { b.draw(q, lively) }
-        if (q.whirl) for ((i, x) in a.wheels.withIndex()) b.wheel(x, a.wheel, rgb(a.leg), q.spin + i * 1.1f)
+        if (q.whirl && !q.boost) for ((i, x) in a.wheels.withIndex()) b.wheel(x, a.wheel, rgb(a.leg), q.spin + i * 1.1f)
         b.finish()
         if (q.dark > 0f) b.px.shade(rgb(0x101A4A), q.dark * .16f)
         return b.px

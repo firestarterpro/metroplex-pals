@@ -16,6 +16,13 @@ fun mix(a: Int, b: Int, t: Float): Int {
     return (255 shl 24) or (ch(16) shl 16) or (ch(8) shl 8) or ch(0)
 }
 
+/** The color's place on the color wheel in degrees, how strong it is and how light, both 0 to 1. */
+fun tone(c: Int): Triple<Float, Float, Float> {
+    val r = c shr 16 and 255; val g = c shr 8 and 255; val b = c and 255; val hi = maxOf(r, g, b); val lo = minOf(r, g, b); val d = (hi - lo).coerceAtLeast(1).toFloat()
+    val h = when (hi) { r -> (g - b) / d + 6; g -> (b - r) / d + 2; else -> (r - g) / d + 4 }
+    return Triple(h * 60 % 360, if (hi == 0) 0f else (hi - lo) / hi.toFloat(), hi / 255f)
+}
+
 /** Turns a picture into a canvas trimmed to what can be seen. `argb` is row by row. */
 fun cut(argb: IntArray, w: Int, h: Int): Px {
     fun on(x: Int, y: Int) = (argb[y * w + x] ushr 24) > 100

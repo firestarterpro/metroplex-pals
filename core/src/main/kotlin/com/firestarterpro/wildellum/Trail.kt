@@ -95,7 +95,7 @@ class Trail(val pal: Species, val friends: List<Wild>, w: Int, h: Int, rnd: Rand
             if (a.way == Way.STRAY && (a.x < 4 || a.x > w - 4)) arrow(o, if (a.x < 4) 5 else w - 6, a.y.toInt() - 12, a.x > 4, if (a.out > LOST * .4f && wave(9f) > .5f) rgb(0xE0483E) else rgb(0xFF9A3C)) }
     }
     private fun rider(o: Px, c: Critters) {
-        val a = Animals.of(pal); c.put(o, pal, Pose(time, Mood.OK, Stage.TEEN, Path.RANCH_HAND, run = true, zone = Zone.RANCH), x, y.toInt(), left && a.sideways, shadow = y.toInt()); val rope = rgb(0xE8C98A); val hx = x + if (left) -4 else 4; val hy = y - 42
+        val a = Animals.of(pal); c.put(o, pal, Pose(time, Mood.OK, Stage.TEEN, Path.RANCH_HAND, run = true, zone = Zone.RANCH, gallop = true), x, y.toInt(), left && a.sideways, shadow = y.toInt()); val rope = rgb(0xE8C98A); val hx = x + if (left) -4 else 4; val hy = y - 42
         val roped = heads.firstOrNull { it.way == Way.ROPED }
         if (roped != null) { o.line(hx, hy + 12, roped.x, roped.y - 14, rope, 1f); ring(o, roped.x, roped.y - 14, 6f, 3f, rope) }
         else if (fly > 0f) { val k = 1 - fly / .3f; val ax = hx + (tx - hx) * k; val ay = hy + (ty - 14 - hy) * k - sin(k * PI.toFloat()) * 12; o.line(hx, hy + 12, ax, ay, rope, 1f); ring(o, ax, ay, 8f, 3.4f, rope) }
